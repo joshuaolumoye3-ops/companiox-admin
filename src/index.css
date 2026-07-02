@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/*
+  CleanNow Admin — design tokens
+  Mirrors the brand tokens used in the mobile app (constants/theme.ts).
+  Update the hex values below if your mobile theme file has since changed.
+*/
+@theme {
+  --color-brand-blue: #2d7fb0;
+  --color-brand-blue-dark: #20607f;
+  --color-brand-navy: #1a5c7a;
+  --color-brand-sky: #eaf4fa;
+  --color-brand-sky-tint: #f5fafd;
+  --color-brand-green: #1c5c4a;
+
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f7fa;
+  --color-border: #e2e8ef;
+
+  --color-text-primary: #16242e;
+  --color-text-secondary: #5b6b74;
+  --color-text-muted: #8c9aa1;
+
+  --color-success: #1e9e6a;
+  --color-warning: #d98b1b;
+  --color-danger: #d24545;
+
+  --color-chart-bar: #2e86b5;
+  --color-chart-bar-peak: #1a5c7a;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-surface-muted text-text-primary antialiased;
+  font-family: var(--font-sans);
+}
