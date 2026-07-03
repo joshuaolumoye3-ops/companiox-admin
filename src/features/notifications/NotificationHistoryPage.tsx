@@ -1,5 +1,9 @@
 import { Link } from "react-router-dom";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 type Notification = {
   date: string;
@@ -97,6 +101,71 @@ function NotificationTabs() {
 }
 
 export function NotificationHistoryPage() {
+  const columns: ResponsiveTableColumn<Notification>[] = [
+    {
+      key: "date",
+      label: "Date Sent",
+      render: (n) => (
+        <div>
+          <div>{n.date}</div>
+          <div className="text-xs text-text-muted">{n.time}</div>
+        </div>
+      ),
+    },
+    {
+      key: "title",
+      label: "Title",
+      render: (n) => (
+        <span className="font-medium text-text-primary">{n.title}</span>
+      ),
+    },
+    {
+      key: "type",
+      label: "Type",
+      render: (n) => <StatusBadge label={n.type} tone={n.typeTone} />,
+    },
+    {
+      key: "audience",
+      label: "Audience",
+      hideOnMobile: true,
+      render: (n) => n.audience,
+    },
+    { key: "sentTo", label: "Sent To", render: (n) => n.sentTo },
+    {
+      key: "openRate",
+      label: "Open Rate",
+      render: (n) => (
+        <span
+          className={
+            n.openRateTone === "good"
+              ? "font-semibold text-success"
+              : "font-semibold text-text-muted"
+          }
+        >
+          {n.openRate}
+        </span>
+      ),
+    },
+    {
+      key: "sentBy",
+      label: "Sent By",
+      hideOnMobile: true,
+      render: (n) => n.sentBy,
+    },
+    {
+      key: "actions",
+      label: "",
+      render: () => (
+        <button
+          type="button"
+          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
+        >
+          View
+        </button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -111,61 +180,12 @@ export function NotificationHistoryPage() {
         <NotificationTabs />
       </div>
 
-      <div className="rounded-xl bg-surface border border-border">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-3 font-semibold">Date Sent</th>
-                <th className="px-5 py-3 font-semibold">Title</th>
-                <th className="px-5 py-3 font-semibold">Type</th>
-                <th className="px-5 py-3 font-semibold">Audience</th>
-                <th className="px-5 py-3 font-semibold">Sent To</th>
-                <th className="px-5 py-3 font-semibold">Open Rate</th>
-                <th className="px-5 py-3 font-semibold">Sent By</th>
-                <th className="px-5 py-3 font-semibold" />
-              </tr>
-            </thead>
-            <tbody>
-              {NOTIFICATIONS.map((n) => (
-                <tr key={n.title} className="border-t border-border">
-                  <td className="px-5 py-3 text-text-secondary">
-                    <div>{n.date}</div>
-                    <div className="text-xs text-text-muted">{n.time}</div>
-                  </td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {n.title}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={n.type} tone={n.typeTone} />
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">
-                    {n.audience}
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{n.sentTo}</td>
-                  <td
-                    className={
-                      n.openRateTone === "good"
-                        ? "px-5 py-3 font-semibold text-success"
-                        : "px-5 py-3 font-semibold text-text-muted"
-                    }
-                  >
-                    {n.openRate}
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{n.sentBy}</td>
-                  <td className="px-5 py-3">
-                    <button
-                      type="button"
-                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
+        <ResponsiveTable
+          columns={columns}
+          data={NOTIFICATIONS}
+          keyExtractor={(n) => n.title}
+        />
       </div>
     </div>
   );

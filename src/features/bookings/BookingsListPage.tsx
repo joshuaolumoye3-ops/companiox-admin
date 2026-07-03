@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Search, Download, Plus } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
 
 const SUMMARY = [
@@ -112,7 +116,9 @@ export function BookingsListPage() {
   const [activeFilter, setActiveFilter] =
     useState<(typeof FILTERS)[number]>("All");
   const [search, setSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
+  const navigate = useNavigate();
 
   useEffect(() => {
     clearPageHeader();
@@ -131,6 +137,134 @@ export function BookingsListPage() {
     return true;
   });
 
+  const handleExportCSV = () => {
+    const headers = [
+      "Booking ID",
+      "Customer",
+      "Service",
+      "Date & Time",
+      "Cleaner",
+      "Amount",
+      "Payment",
+      "Status",
+    ];
+    const rows = filtered.map((b) => [
+      b.id,
+      b.customer,
+      b.service,
+      b.date,
+      b.cleaner,
+      b.amount,
+      b.payment,
+      b.status,
+    ]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) => row.join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bookings-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleNewBooking = () => {
+    navigate("/bookings");
+  };
+
+  const columns: ResponsiveTableColumn<Booking>[] = [
+    {
+      key: "id",
+      label: "Booking ID",
+      render: (item) => (
+        <Link
+          to={`/bookings/${item.id.replace("#", "")}`}
+          className="text-brand-blue hover:underline font-medium"
+        >
+          {item.id}
+        </Link>
+      ),
+    },
+    {
+      key: "customer",
+      label: "Customer",
+      render: (item) => (
+        <div className="flex items-center gap-2 text-text-primary">
+          {item.customer}
+        </div>
+      ),
+    },
+    {
+      key: "service",
+      label: "Service",
+      render: (item) => (
+        <span className="text-text-secondary">{item.service}</span>
+      ),
+    },
+    {
+      key: "date",
+      label: "Date & Time",
+      render: (item) => (
+        <span className="text-text-secondary">{item.date}</span>
+      ),
+      hideOnMobile: true,
+    },
+    {
+      key: "cleaner",
+      label: "Cleaner",
+      render: (item) => (
+        <span className="text-text-secondary">{item.cleaner}</span>
+      ),
+      hideOnMobile: true,
+    },
+    {
+      key: "amount",
+      label: "Amount",
+      render: (item) => (
+        <span className="font-medium text-text-primary">{item.amount}</span>
+      ),
+    },
+    {
+      key: "payment",
+      label: "Payment",
+      render: (item) => (
+        <StatusBadge label={item.payment} tone={item.paymentTone} />
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (item) => (
+        <StatusBadge label={item.status} tone={item.statusTone} />
+      ),
+    },
+    {
+      key: "action",
+      label: "Actions",
+      render: (item) =>
+        item.status === "Disputed" ? (
+          <Link
+            to={`/bookings/${item.id.replace("#", "")}/dispute`}
+            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90 transition-colors"
+          >
+            Resolve
+          </Link>
+        ) : (
+          <Link
+            to={`/bookings/${item.id.replace("#", "")}`}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
+          >
+            View
+          </Link>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -140,16 +274,18 @@ export function BookingsListPage() {
             1,284 total bookings
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
+            onClick={handleExportCSV}
+            className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted transition-colors"
           >
             <Download size={16} />
             Export CSV
           </button>
           <button
             type="button"
+            onClick={handleNewBooking}
             className="flex items-center gap-2 rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-dark"
           >
             <Plus size={16} />
@@ -181,10 +317,10 @@ export function BookingsListPage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
-        <div className="flex flex-wrap items-center gap-3 p-5 pb-4">
+        <div className="flex flex-wrap items-center gap-3 p-4 md:p-5 pb-4">
           <h3 className="font-semibold text-text-primary mr-2">Bookings</h3>
 
-          <div className="relative flex-1 min-w-55 max-w-xs">
+          <div className="relative flex-1 min-w-fit max-w-xs">
             <Search
               size={15}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
@@ -198,12 +334,15 @@ export function BookingsListPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {FILTERS.map((f) => (
               <button
                 key={f}
                 type="button"
-                onClick={() => setActiveFilter(f)}
+                onClick={() => {
+                  setActiveFilter(f);
+                  setCurrentPage(1);
+                }}
                 className={clsx(
                   "rounded-3xl px-3 py-2 text-sm font-medium transition-colors",
                   activeFilter === f
@@ -216,7 +355,7 @@ export function BookingsListPage() {
             ))}
           </div>
 
-          <select className="ml-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
+          <select className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
             <option>All Services</option>
             <option>Apartment</option>
             <option>Office</option>
@@ -226,97 +365,28 @@ export function BookingsListPage() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-t border-border text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-2 font-semibold">Booking ID</th>
-                <th className="px-5 py-2 font-semibold">Customer</th>
-                <th className="px-5 py-2 font-semibold">Service</th>
-                <th className="px-5 py-2 font-semibold">Date &amp; Time</th>
-                <th className="px-5 py-2 font-semibold">Cleaner</th>
-                <th className="px-5 py-2 font-semibold">Amount</th>
-                <th className="px-5 py-2 font-semibold">Payment</th>
-                <th className="px-5 py-2 font-semibold">Status</th>
-                <th className="px-5 py-2 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((b) => (
-                <tr key={b.id} className="border-t border-border">
-                  <td className="px-5 py-3 font-medium">
-                    <Link
-                      to={`/bookings/${b.id.replace("#", "")}`}
-                      className="text-brand-blue hover:underline"
-                    >
-                      {b.id}
-                    </Link>
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 text-text-primary">
-                      {/* <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                        🙂
-                      </span> */}
-                      {b.customer}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{b.service}</td>
-                  <td className="px-5 py-3 text-text-secondary">{b.date}</td>
-                  <td className="px-5 py-3 text-text-secondary">{b.cleaner}</td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {b.amount}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={b.payment} tone={b.paymentTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={b.status} tone={b.statusTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    {b.status === "Disputed" ? (
-                      <Link
-                        to={`/bookings/${b.id.replace("#", "")}/dispute`}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
-                      >
-                        Resolve
-                      </Link>
-                    ) : (
-                      <Link
-                        to={`/bookings/${b.id.replace("#", "")}`}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                      >
-                        View
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-5 py-8 text-center text-sm text-text-muted"
-                  >
-                    No bookings match this filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div className="p-4 md:p-5 pt-0">
+          <ResponsiveTable
+            columns={columns}
+            data={filtered}
+            keyExtractor={(item) => item.id}
+            emptyMessage="No bookings match this filter."
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5 pt-4 border-t border-border">
           <p className="text-sm text-text-secondary">
             Showing 1–{filtered.length} of 1,284 bookings
           </p>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 overflow-x-auto">
             {[1, 2, 3].map((p) => (
               <button
                 key={p}
                 type="button"
+                onClick={() => setCurrentPage(p)}
                 className={clsx(
-                  "h-8 w-8 rounded-lg border border-border text-sm font-medium",
-                  p === 1
+                  "h-8 w-8 rounded-lg border border-border text-sm font-medium flex-shrink-0",
+                  p === currentPage
                     ? "bg-brand-blue text-white"
                     : "text-text-secondary hover:bg-surface-muted",
                 )}
@@ -324,16 +394,20 @@ export function BookingsListPage() {
                 {p}
               </button>
             ))}
-            <span className="px-1 border border-border text-text-muted">…</span>
+            <span className="px-1 border border-border text-text-muted flex-shrink-0">
+              …
+            </span>
             <button
               type="button"
-              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted"
+              onClick={() => setCurrentPage(214)}
+              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted flex-shrink-0"
             >
               214
             </button>
             <button
               type="button"
-              className="h-8 w-8 rounded-lg border border-border text-sm font-medium  text-text-secondary hover:bg-surface-muted"
+              onClick={() => setCurrentPage((p) => p + 1)}
+              className="h-8 w-8 rounded-lg border border-border text-sm font-medium  text-text-secondary hover:bg-surface-muted flex-shrink-0"
             >
               ›
             </button>

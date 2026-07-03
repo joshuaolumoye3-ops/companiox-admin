@@ -2,10 +2,14 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Check, X, Plus } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 function SettingsTabs() {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
       <Link
         to="/settings"
         className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
@@ -135,6 +139,95 @@ export function AdminUsersPage() {
   const [tempPassword, setTempPassword] = useState("Auto-generate");
   const [sendInvite, setSendInvite] = useState(true);
 
+  const handleCreateAdmin = () => {
+    if (!firstName || !email) {
+      alert("Please fill in all fields");
+      return;
+    }
+    alert(`Admin "${firstName}" created successfully!`);
+    setFirstName("");
+    setEmail("");
+    setRole("Support Only");
+  };
+
+  const handleEditAdmin = (email: string) => {
+    alert(`Edit admin: ${email}`);
+  };
+
+  const handleRemoveAdmin = (email: string) => {
+    if (confirm(`Are you sure you want to remove this admin?`)) {
+      alert(`Admin removed: ${email}`);
+    }
+  };
+
+  const columns: ResponsiveTableColumn<Admin>[] = [
+    {
+      key: "name",
+      label: "Admin",
+      render: (item) => (
+        <div className="flex items-center gap-2 font-medium text-text-primary">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
+            🙂
+          </span>
+          {item.name}
+        </div>
+      ),
+    },
+    {
+      key: "email",
+      label: "Email",
+      render: (item) => (
+        <span className="text-text-secondary">{item.email}</span>
+      ),
+      hideOnMobile: true,
+    },
+    {
+      key: "role",
+      label: "Role",
+      render: (item) => <StatusBadge label={item.role} tone={item.roleTone} />,
+    },
+    {
+      key: "lastLogin",
+      label: "Last Login",
+      render: (item) => (
+        <span className="text-text-secondary">{item.lastLogin}</span>
+      ),
+      hideOnMobile: true,
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (item) => (
+        <StatusBadge label={item.status} tone={item.statusTone} />
+      ),
+    },
+    {
+      key: "action",
+      label: "Actions",
+      render: (item) =>
+        item.isCurrentUser ? (
+          <span className="text-xs text-text-muted">You</span>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleEditAdmin(item.email)}
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRemoveAdmin(item.email)}
+              className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-red-100 transition-colors"
+            >
+              Remove
+            </button>
+          </div>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -164,7 +257,7 @@ export function AdminUsersPage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           <div className="rounded-xl bg-surface border border-border">
-            <div className="flex items-center justify-between border-b border-border p-5 pb-4">
+            <div className="flex items-center justify-between border-b border-border p-4 md:p-5 pb-4">
               <h3 className="font-semibold text-text-primary">
                 Admin Accounts
               </h3>
@@ -172,102 +265,51 @@ export function AdminUsersPage() {
                 3 active
               </span>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
-                    <th className="px-5 py-2 font-semibold">Admin</th>
-                    <th className="px-5 py-2 font-semibold">Email</th>
-                    <th className="px-5 py-2 font-semibold">Role</th>
-                    <th className="px-5 py-2 font-semibold">Last Login</th>
-                    <th className="px-5 py-2 font-semibold">Status</th>
-                    <th className="px-5 py-2 font-semibold" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {ADMINS.map((a) => (
-                    <tr
-                      key={a.email}
-                      className={
-                        a.isCurrentUser
-                          ? "border-t border-border bg-amber-50/40"
-                          : "border-t border-border"
-                      }
-                    >
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2 font-medium text-text-primary">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                            🙂
-                          </span>
-                          {a.name}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 text-text-secondary">
-                        {a.email}
-                      </td>
-                      <td className="px-5 py-3">
-                        <StatusBadge label={a.role} tone={a.roleTone} />
-                      </td>
-                      <td className="px-5 py-3 text-text-secondary">
-                        {a.lastLogin}
-                      </td>
-                      <td className="px-5 py-3">
-                        <StatusBadge label={a.status} tone={a.statusTone} />
-                      </td>
-                      <td className="px-5 py-3">
-                        {a.isCurrentUser ? (
-                          <span className="text-xs text-text-muted">You</span>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-red-100"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="p-4 md:p-5 pt-0">
+              <ResponsiveTable
+                columns={columns}
+                data={ADMINS}
+                keyExtractor={(item) => item.email}
+                emptyMessage="No admin accounts found."
+              />
             </div>
           </div>
 
           <div className="rounded-xl bg-surface border border-border">
-            <h3 className="border-b border-border p-5 pb-4 font-semibold text-text-primary">
+            <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
               Role Permissions
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
-                    <th className="px-5 py-2 font-semibold">Permission</th>
-                    <th className="px-5 py-2 font-semibold">Super Admin</th>
-                    <th className="px-5 py-2 font-semibold">Moderator</th>
-                    <th className="px-5 py-2 font-semibold">Support Only</th>
+                    <th className="px-4 md:px-5 py-2 font-semibold">
+                      Permission
+                    </th>
+                    <th className="px-4 md:px-5 py-2 font-semibold">
+                      Super Admin
+                    </th>
+                    <th className="px-4 md:px-5 py-2 font-semibold">
+                      Moderator
+                    </th>
+                    <th className="px-4 md:px-5 py-2 font-semibold">
+                      Support Only
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {PERMISSIONS.map((p) => (
                     <tr key={p.label} className="border-t border-border">
-                      <td className="px-5 py-3 font-medium text-text-primary">
+                      <td className="px-4 md:px-5 py-3 font-medium text-text-primary">
                         {p.label}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-4 md:px-5 py-3">
                         <PermissionIcon allowed={p.superAdmin} />
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-4 md:px-5 py-3">
                         <PermissionIcon allowed={p.moderator} />
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-4 md:px-5 py-3">
                         <PermissionIcon allowed={p.supportOnly} />
                       </td>
                     </tr>
@@ -278,7 +320,7 @@ export function AdminUsersPage() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-surface border border-border p-5">
+        <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
           <h3 className="mb-4 font-semibold text-text-primary">
             Add New Admin
           </h3>
@@ -356,7 +398,8 @@ export function AdminUsersPage() {
 
             <button
               type="button"
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+              onClick={handleCreateAdmin}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors"
             >
               <Plus size={15} />
               Create Admin

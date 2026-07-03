@@ -3,10 +3,6 @@ import {
   ChevronLeft,
   MessageSquare,
   AlertTriangle,
-  Briefcase,
-  Star,
-  Wallet,
-  TrendingUp,
 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 

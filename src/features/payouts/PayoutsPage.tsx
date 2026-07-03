@@ -2,6 +2,10 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Sparkles } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 const FILTERS = ["All", "Pending", "Processing", "On Hold"] as const;
 
@@ -94,6 +98,113 @@ const PAYOUTS: Payout[] = [
 export function PayoutsPage() {
   const [activeFilter, setActiveFilter] =
     useState<(typeof FILTERS)[number]>("All");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const handlePayoutAction = (name: string, action: string) => {
+    console.log(`Payout action: ${action} for ${name}`);
+    // In a real app, this would trigger an API call
+    if (action === "release") {
+      alert(`Payout for ${name} has been released!`);
+    } else if (action === "hold") {
+      alert(`Payout for ${name} has been placed on hold!`);
+    } else if (action === "decline") {
+      alert(`Payout for ${name} has been declined!`);
+    }
+  };
+
+  const columns: ResponsiveTableColumn<Payout>[] = [
+    {
+      key: "name",
+      label: "Cleaner",
+      render: (p) => (
+        <span className="font-medium text-text-primary">{p.name}</span>
+      ),
+    },
+    {
+      key: "iban",
+      label: "IBAN",
+      hideOnMobile: true,
+      render: (p) => (
+        <span className="font-mono text-xs text-text-secondary">{p.iban}</span>
+      ),
+    },
+    {
+      key: "jobs",
+      label: "Jobs",
+      hideOnMobile: true,
+      render: (p) => <span className="text-text-secondary">{p.jobs}</span>,
+    },
+    {
+      key: "gross",
+      label: "Gross",
+      render: (p) => (
+        <span className="font-medium text-text-primary">{p.gross}</span>
+      ),
+    },
+    {
+      key: "commission",
+      label: "Commission",
+      hideOnMobile: true,
+      render: (p) => (
+        <span className="font-medium text-success">{p.commission}</span>
+      ),
+    },
+    {
+      key: "net",
+      label: "Net Payout",
+      render: (p) => (
+        <span className="font-semibold text-text-primary">{p.net}</span>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (p) => <StatusBadge label={p.status} tone={p.statusTone} />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (p) => (
+        <div className="flex items-center gap-2 flex-wrap">
+          {p.actions.includes("release") && (
+            <button
+              type="button"
+              onClick={() => handlePayoutAction(p.name, "release")}
+              className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-success hover:bg-emerald-100 transition-colors"
+            >
+              Release
+            </button>
+          )}
+          {p.actions.includes("hold") && (
+            <button
+              type="button"
+              onClick={() => handlePayoutAction(p.name, "hold")}
+              className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-warning hover:bg-amber-100 transition-colors"
+            >
+              Hold
+            </button>
+          )}
+          {p.actions.includes("view") && (
+            <button
+              type="button"
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
+            >
+              View
+            </button>
+          )}
+          {p.actions.includes("decline") && (
+            <button
+              type="button"
+              onClick={() => handlePayoutAction(p.name, "decline")}
+              className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-red-100 transition-colors"
+            >
+              Decline
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -133,7 +244,7 @@ export function PayoutsPage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5 pb-4">
           <h3 className="font-semibold text-text-primary">Payout Queue</h3>
           <div className="flex items-center gap-2">
             {FILTERS.map((f) => (
@@ -154,90 +265,13 @@ export function PayoutsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-t border-border text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-2 font-semibold">Cleaner</th>
-                <th className="px-5 py-2 font-semibold">IBAN</th>
-                <th className="px-5 py-2 font-semibold">Jobs</th>
-                <th className="px-5 py-2 font-semibold">Gross</th>
-                <th className="px-5 py-2 font-semibold">Commission</th>
-                <th className="px-5 py-2 font-semibold">Net Payout</th>
-                <th className="px-5 py-2 font-semibold">Status</th>
-                <th className="px-5 py-2 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PAYOUTS.map((p) => (
-                <tr key={p.name} className="border-t border-border">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 font-medium text-text-primary">
-                      {/* <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                        🙂
-                      </span> */}
-                      {p.name}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 font-mono text-xs text-text-secondary">
-                    {p.iban}
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{p.jobs}</td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {p.gross}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-success">
-                    {p.commission}
-                  </td>
-                  <td className="px-5 py-3 font-semibold text-text-primary">
-                    {p.net}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={p.status} tone={p.statusTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2">
-                      {p.actions.includes("release") && (
-                        <button
-                          type="button"
-                          className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-success hover:bg-emerald-100"
-                        >
-                          Release
-                        </button>
-                      )}
-                      {p.actions.includes("hold") && (
-                        <button
-                          type="button"
-                          className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-warning hover:bg-amber-100"
-                        >
-                          Hold
-                        </button>
-                      )}
-                      {p.actions.includes("view") && (
-                        <button
-                          type="button"
-                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                        >
-                          View
-                        </button>
-                      )}
-                      {p.actions.includes("decline") && (
-                        <button
-                          type="button"
-                          className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-red-100"
-                        >
-                          Decline
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable
+          columns={columns}
+          data={PAYOUTS}
+          keyExtractor={(p) => p.name}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5 pt-4 border-t border-border">
           <p className="text-sm text-text-secondary">
             Showing 4 of 34 pending cleaners
           </p>
@@ -246,9 +280,10 @@ export function PayoutsPage() {
               <button
                 key={p}
                 type="button"
+                onClick={() => setCurrentPage(p)}
                 className={clsx(
                   "h-8 w-8 rounded-lg border border-border text-sm font-medium",
-                  p === 1
+                  p === currentPage
                     ? "bg-brand-blue text-white"
                     : "text-text-secondary hover:bg-surface-muted",
                 )}
@@ -258,6 +293,7 @@ export function PayoutsPage() {
             ))}
             <button
               type="button"
+              onClick={() => setCurrentPage(currentPage + 1)}
               className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted"
             >
               ›

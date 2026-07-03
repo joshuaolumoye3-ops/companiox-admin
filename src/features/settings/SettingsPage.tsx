@@ -4,7 +4,7 @@ import clsx from "clsx";
 
 function SettingsTabs() {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
       <Link
         to="/settings"
         className="rounded-lg bg-brand-blue px-3 py-2 text-sm font-semibold text-white"
@@ -119,6 +119,12 @@ export function SettingsPage() {
   const [minPayoutThreshold, setMinPayoutThreshold] = useState("€10.00");
   const [autoPayoutEnabled, setAutoPayoutEnabled] = useState(true);
   const [requireReviewLarge, setRequireReviewLarge] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const handleSaveChanges = () => {
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
+  };
 
   return (
     <div className="space-y-6">
@@ -134,7 +140,17 @@ export function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          <div className="rounded-xl bg-surface border border-border p-5">
+          {saveSuccess && (
+            <div className="rounded-xl border border-success bg-emerald-50 p-4 flex gap-3">
+              <div className="text-sm">
+                <p className="font-semibold text-text-primary">
+                  ✓ Changes saved successfully
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
             <h3 className="mb-4 font-semibold text-text-primary">General</h3>
             <div className="space-y-4">
               <Field
@@ -167,7 +183,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface border border-border p-5">
+          <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
             <h3 className="mb-4 font-semibold text-text-primary">
               Booking Rules
             </h3>
@@ -210,7 +226,7 @@ export function SettingsPage() {
         </div>
 
         <div className="space-y-5">
-          <div className="rounded-xl bg-surface border border-border p-5">
+          <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
             <h3 className="mb-4 font-semibold text-text-primary">
               Cancellation Policy
             </h3>
@@ -244,7 +260,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface border border-border p-5">
+          <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
             <h3 className="mb-4 font-semibold text-text-primary">
               Payout Settings
             </h3>
@@ -284,7 +300,8 @@ export function SettingsPage() {
       <div className="flex justify-end">
         <button
           type="button"
-          className="rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+          onClick={handleSaveChanges}
+          className="rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors"
         >
           Save Changes
         </button>

@@ -1,4 +1,8 @@
 import { Download } from "lucide-react";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 const DAILY_REVENUE = [
   { day: "1", value: 55 },
@@ -44,6 +48,15 @@ const TOP_CLEANERS = [
   },
 ];
 
+interface TopCleaner {
+  rank: number;
+  name: string;
+  jobs: number;
+  gross: string;
+  commission: string;
+  payout: string;
+}
+
 const RANK_COLORS: Record<number, string> = {
   1: "text-amber-500",
   2: "text-gray-400",
@@ -51,6 +64,49 @@ const RANK_COLORS: Record<number, string> = {
 };
 
 export function RevenuePage() {
+  const handleExportRevenue = () => {
+    const headers = ["Date", "Daily Revenue"];
+    const rows = DAILY_REVENUE.map((d) => [d.day, d.value.toString()]);
+
+    const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "revenue-report.csv";
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const columns: ResponsiveTableColumn<TopCleaner>[] = [
+    {
+      key: "rank",
+      label: "Rank",
+      render: (c) => (
+        <span className={`font-bold ${RANK_COLORS[c.rank]}`}>#{c.rank}</span>
+      ),
+    },
+    {
+      key: "name",
+      label: "Cleaner",
+      render: (c) => (
+        <span className="font-medium text-text-primary">{c.name}</span>
+      ),
+    },
+    {
+      key: "jobs",
+      label: "Jobs",
+      render: (c) => <span className="text-text-secondary">{c.jobs}</span>,
+    },
+    { key: "gross", label: "Gross", render: (c) => c.gross },
+    {
+      key: "commission",
+      label: "Commission (20%)",
+      hideOnMobile: true,
+      render: (c) => c.commission,
+    },
+    { key: "payout", label: "Cleaner Payout", render: (c) => c.payout },
+  ];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -71,6 +127,7 @@ export function RevenuePage() {
           </select>
           <button
             type="button"
+            onClick={handleExportRevenue}
             className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
           >
             <Download size={16} />
@@ -115,10 +172,10 @@ export function RevenuePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="rounded-xl bg-surface border border-border">
-          <h3 className="border-b border-border p-5 pb-4 font-semibold text-text-primary">
+          <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
             Daily Revenue — June 2025
           </h3>
-          <div className="p-5">
+          <div className="p-4 md:p-5">
             <div className="flex h-40 items-end justify-between gap-3">
               {DAILY_REVENUE.map((d) => (
                 <div
@@ -141,10 +198,10 @@ export function RevenuePage() {
         </div>
 
         <div className="rounded-xl bg-surface border border-border">
-          <h3 className="border-b border-border p-5 pb-4 font-semibold text-text-primary">
+          <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
             Revenue by Service
           </h3>
-          <div className="p-5">
+          <div className="p-4 md:p-5">
             <div className="space-y-4">
               {REVENUE_BY_SERVICE.map((s) => (
                 <div key={s.label}>
@@ -168,49 +225,15 @@ export function RevenuePage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
-        <h3 className="border-b border-border p-5 pb-4 font-semibold text-text-primary">
+        <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
           Top Earning Cleaners — June
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-2 font-semibold">Rank</th>
-                <th className="px-5 py-2 font-semibold">Cleaner</th>
-                <th className="px-5 py-2 font-semibold">Jobs</th>
-                <th className="px-5 py-2 font-semibold">Gross</th>
-                <th className="px-5 py-2 font-semibold">Commission (20%)</th>
-                <th className="px-5 py-2 font-semibold">Cleaner Payout</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TOP_CLEANERS.map((c) => (
-                <tr key={c.rank} className="border-t border-border">
-                  <td className={`px-5 py-3 font-bold ${RANK_COLORS[c.rank]}`}>
-                    #{c.rank}
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 font-medium text-text-primary">
-                      {/* <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                        🙂
-                      </span> */}
-                      {c.name}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{c.jobs}</td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {c.gross}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-success">
-                    {c.commission}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {c.payout}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="p-4 md:p-5">
+          <ResponsiveTable
+            columns={columns}
+            data={TOP_CLEANERS}
+            keyExtractor={(c) => c.rank.toString()}
+          />
         </div>
       </div>
     </div>

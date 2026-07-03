@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { Search, Download } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 const FILTERS = [
   "All",
@@ -131,6 +135,135 @@ const TRANSACTIONS: Transaction[] = [
 export function TransactionsPage() {
   const [activeFilter, setActiveFilter] =
     useState<(typeof FILTERS)[number]>("All");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const handleExportCSV = () => {
+    const headers = [
+      "Date",
+      "Stripe ID",
+      "Type",
+      "Booking",
+      "Party",
+      "Gross",
+      "Commission",
+      "Net",
+      "Status",
+    ];
+    const rows = TRANSACTIONS.map((t) => [
+      t.date,
+      t.stripeId,
+      t.type,
+      t.booking,
+      t.party,
+      t.gross,
+      t.commission,
+      t.net,
+      t.status,
+    ]);
+
+    const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "transactions.csv";
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const columns: ResponsiveTableColumn<Transaction>[] = [
+    {
+      key: "date",
+      label: "Date",
+      render: (t) => (
+        <div>
+          <div>{t.date}</div>
+          <div className="text-xs text-text-muted">{t.time}</div>
+        </div>
+      ),
+    },
+    {
+      key: "stripeId",
+      label: "Stripe ID",
+      hideOnMobile: true,
+      render: (t) => (
+        <Link
+          to={`/transactions/${t.stripeId}`}
+          className="font-mono text-xs text-brand-blue hover:underline"
+        >
+          {t.stripeId}
+        </Link>
+      ),
+    },
+    {
+      key: "type",
+      label: "Type",
+      render: (t) => <StatusBadge label={t.type} tone={t.typeTone} />,
+    },
+    {
+      key: "booking",
+      label: "Booking",
+      hideOnMobile: true,
+      render: (t) => t.booking,
+    },
+    { key: "party", label: "Party", render: (t) => t.party },
+    {
+      key: "gross",
+      label: "Gross",
+      render: (t) => (
+        <span className="font-medium text-text-primary">{t.gross}</span>
+      ),
+    },
+    {
+      key: "commission",
+      label: "Commission",
+      hideOnMobile: true,
+      render: (t) => (
+        <span
+          className={clsx(
+            "font-medium",
+            t.commissionTone === "positive" && "text-success",
+            t.commissionTone === "negative" && "text-danger",
+            t.commissionTone === "none" && "text-text-muted",
+          )}
+        >
+          {t.commission}
+        </span>
+      ),
+    },
+    {
+      key: "net",
+      label: "Net",
+      render: (t) => (
+        <span className="font-medium text-text-primary">{t.net}</span>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (t) => <StatusBadge label={t.status} tone={t.statusTone} />,
+    },
+    {
+      key: "action",
+      label: "",
+      render: (t) =>
+        t.actionLabel === "Review" ? (
+          <Link
+            to={`/transactions/${t.stripeId}`}
+            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
+          >
+            Review
+          </Link>
+        ) : (
+          <Link
+            to={`/transactions/${t.stripeId}`}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+          >
+            View
+          </Link>
+        ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -145,6 +278,7 @@ export function TransactionsPage() {
         </div>
         <button
           type="button"
+          onClick={handleExportCSV}
           className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
         >
           <Download size={16} />
@@ -153,7 +287,7 @@ export function TransactionsPage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
-        <div className="flex flex-wrap items-center gap-3 p-5 pb-4">
+        <div className="flex flex-wrap items-center gap-3 p-4 md:p-5 pb-4">
           <h3 className="font-semibold text-text-primary mr-2">
             Transaction Log
           </h3>
@@ -189,94 +323,23 @@ export function TransactionsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-t border-border text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-2 font-semibold">Date</th>
-                <th className="px-5 py-2 font-semibold">Stripe ID</th>
-                <th className="px-5 py-2 font-semibold">Type</th>
-                <th className="px-5 py-2 font-semibold">Booking</th>
-                <th className="px-5 py-2 font-semibold">Party</th>
-                <th className="px-5 py-2 font-semibold">Gross</th>
-                <th className="px-5 py-2 font-semibold">Commission</th>
-                <th className="px-5 py-2 font-semibold">Net</th>
-                <th className="px-5 py-2 font-semibold">Status</th>
-                <th className="px-5 py-2 font-semibold" />
-              </tr>
-            </thead>
-            <tbody>
-              {TRANSACTIONS.map((t) => (
-                <tr key={t.stripeId} className="border-t border-border">
-                  <td className="px-5 py-3 text-text-secondary">
-                    <div>{t.date}</div>
-                    <div className="text-xs text-text-muted">{t.time}</div>
-                  </td>
-                  <td className="px-5 py-3">
-                    <Link
-                      to={`/transactions/${t.stripeId}`}
-                      className="font-mono text-xs text-brand-blue hover:underline"
-                    >
-                      {t.stripeId}
-                    </Link>
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={t.type} tone={t.typeTone} />
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{t.booking}</td>
-                  <td className="px-5 py-3 text-text-secondary">{t.party}</td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {t.gross}
-                  </td>
-                  <td
-                    className={clsx(
-                      "px-5 py-3 font-medium",
-                      t.commissionTone === "positive" && "text-success",
-                      t.commissionTone === "negative" && "text-danger",
-                      t.commissionTone === "none" && "text-text-muted",
-                    )}
-                  >
-                    {t.commission}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {t.net}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={t.status} tone={t.statusTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    {t.actionLabel === "Review" ? (
-                      <Link
-                        to={`/transactions/${t.stripeId}`}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
-                      >
-                        Review
-                      </Link>
-                    ) : (
-                      <Link
-                        to={`/transactions/${t.stripeId}`}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                      >
-                        View
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable
+          columns={columns}
+          data={TRANSACTIONS}
+          keyExtractor={(t) => t.stripeId}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5 pt-4 border-t border-border">
           <p className="text-sm text-text-secondary">Showing 1–6 of 6,410</p>
           <div className="flex items-center gap-1">
             {[1, 2, 3].map((p) => (
               <button
                 key={p}
                 type="button"
+                onClick={() => setCurrentPage(p)}
                 className={clsx(
                   "h-8 w-8 rounded-lg border border-border text-sm font-medium",
-                  p === 1
+                  p === currentPage
                     ? "bg-brand-blue text-white"
                     : "text-text-secondary hover:bg-surface-muted",
                 )}
@@ -286,6 +349,7 @@ export function TransactionsPage() {
             ))}
             <button
               type="button"
+              onClick={() => setCurrentPage(currentPage + 1)}
               className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted"
             >
               ›

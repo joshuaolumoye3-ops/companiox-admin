@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ChevronLeft, Check, X, Clock, FileText } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
@@ -11,9 +11,6 @@ const DOCUMENTS = [
 ];
 
 export function CleanerVerifyPage() {
-  const { slug } = useParams();
-  const cleanerSlug = slug ?? "dieter-m";
-
   const [notes, setNotes] = useState("");
 
   return (

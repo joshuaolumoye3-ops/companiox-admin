@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { Search, Download } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import {
+  ResponsiveTable,
+  type ResponsiveTableColumn,
+} from "@/components/ui/ResponsiveTable";
 
 const SUMMARY = [
   { label: "TOTAL", value: "87" },
@@ -123,6 +127,102 @@ export function CleanersPage() {
   const [activeFilter, setActiveFilter] =
     useState<(typeof FILTERS)[number]>("All");
 
+  const handleExportCSV = () => {
+    // Generate CSV data from CLEANERS
+    const headers = [
+      "Name",
+      "Email",
+      "Services",
+      "Rating",
+      "Jobs",
+      "Earnings",
+      "Insurance",
+      "Status",
+    ];
+    const rows = CLEANERS.map((c) => [
+      c.name,
+      c.email,
+      c.services,
+      c.rating,
+      c.jobs,
+      c.earnings,
+      c.insurance,
+      c.status,
+    ]);
+
+    const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cleaners.csv";
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const columns: ResponsiveTableColumn<Cleaner>[] = [
+    { key: "name", label: "Cleaner", render: (c) => c.name },
+    {
+      key: "email",
+      label: "Email",
+      hideOnMobile: true,
+      render: (c) => c.email,
+    },
+    {
+      key: "services",
+      label: "Services",
+      hideOnMobile: true,
+      render: (c) => c.services,
+    },
+    {
+      key: "rating",
+      label: "Rating",
+      hideOnMobile: true,
+      render: (c) => (
+        <span className="font-medium text-amber-500">{c.rating}</span>
+      ),
+    },
+    { key: "jobs", label: "Jobs", hideOnMobile: true, render: (c) => c.jobs },
+    { key: "earnings", label: "Earnings (MTD)", render: (c) => c.earnings },
+    {
+      key: "insurance",
+      label: "Insurance",
+      render: (c) => <StatusBadge label={c.insurance} tone={c.insuranceTone} />,
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (c) => <StatusBadge label={c.status} tone={c.statusTone} />,
+    },
+    {
+      key: "action",
+      label: "Actions",
+      render: (c) =>
+        c.action === "view" ? (
+          <Link
+            to={`/cleaners/${c.slug}`}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+          >
+            View
+          </Link>
+        ) : c.action === "verify" ? (
+          <Link
+            to={`/cleaners/${c.slug}/verify`}
+            className="rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-warning hover:bg-amber-200"
+          >
+            Review
+          </Link>
+        ) : (
+          <Link
+            to={`/cleaners/${c.slug}/actions`}
+            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
+          >
+            Review
+          </Link>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -136,6 +236,7 @@ export function CleanersPage() {
           <StatusBadge label="3 Pending Approval" tone="amber" />
           <button
             type="button"
+            onClick={handleExportCSV}
             className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
           >
             <Download size={16} />
@@ -166,7 +267,7 @@ export function CleanersPage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
-        <div className="flex flex-wrap items-center gap-3 p-5 pb-4">
+        <div className="flex flex-wrap items-center gap-3 p-4 md:p-5 pb-4">
           <h3 className="font-semibold text-text-primary mr-2">
             Cleaner Accounts
           </h3>
@@ -212,86 +313,11 @@ export function CleanersPage() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-t border-border text-left text-[11px] uppercase tracking-wide text-text-muted">
-                <th className="px-5 py-2 font-semibold">Cleaner</th>
-                <th className="px-5 py-2 font-semibold">Email</th>
-                <th className="px-5 py-2 font-semibold">Services</th>
-                <th className="px-5 py-2 font-semibold">Rating</th>
-                <th className="px-5 py-2 font-semibold">Jobs</th>
-                <th className="px-5 py-2 font-semibold">Earnings (MTD)</th>
-                <th className="px-5 py-2 font-semibold">Insurance</th>
-                <th className="px-5 py-2 font-semibold">Status</th>
-                <th className="px-5 py-2 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CLEANERS.map((c) => (
-                <tr
-                  key={c.slug}
-                  className={clsx(
-                    "border-t border-border",
-                    c.pending && "bg-amber-50/50",
-                  )}
-                >
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 font-medium text-text-primary">
-                      {/* <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                        🙂
-                      </span> */}
-                      {c.name}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{c.email}</td>
-                  <td className="px-5 py-3 text-text-secondary">
-                    {c.services}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-amber-500">
-                    {c.rating}
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">{c.jobs}</td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {c.earnings}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={c.insurance} tone={c.insuranceTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={c.status} tone={c.statusTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    {c.action === "view" && (
-                      <Link
-                        to={`/cleaners/${c.slug}`}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                      >
-                        View
-                      </Link>
-                    )}
-                    {c.action === "verify" && (
-                      <Link
-                        to={`/cleaners/${c.slug}/verify`}
-                        className="rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-warning hover:bg-amber-200"
-                      >
-                        Review
-                      </Link>
-                    )}
-                    {c.action === "review" && (
-                      <Link
-                        to={`/cleaners/${c.slug}/actions`}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
-                      >
-                        Review
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable
+          columns={columns}
+          data={CLEANERS}
+          keyExtractor={(c) => c.slug}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
           <p className="text-sm text-text-secondary">
