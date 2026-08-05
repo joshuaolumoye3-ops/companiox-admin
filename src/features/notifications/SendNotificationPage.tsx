@@ -1,24 +1,21 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Users, Sparkles, Globe, Send } from "lucide-react";
+import { Users, Sparkles, Globe, Send, Loader2 } from "lucide-react";
+import { useSendNotificationBroadcast } from "./useNotifications";
+import type { SendBroadcastPayload } from "@/features/services/types";
 
 const AUDIENCES = [
   {
-    key: "customers",
+    key: "all_clients",
     label: "All Customers",
-    users: "3,412 users",
     icon: Users,
   },
-  { key: "cleaners", label: "All Cleaners", users: "87 users", icon: Sparkles },
-  { key: "everyone", label: "Everyone", users: "3,499 users", icon: Globe },
+  { key: "all_cleaners", label: "All Cleaners", icon: Sparkles },
+  { key: "all_users", label: "Everyone", icon: Globe },
 ] as const;
 
-const AUDIENCE_LABELS: Record<string, string> = {
-  customers: "3,412 customers",
-  cleaners: "87 cleaners",
-  everyone: "3,499 users",
-};
+type AudienceKey = (typeof AUDIENCES)[number]["key"];
 
 function NotificationTabs() {
   return (
@@ -40,16 +37,46 @@ function NotificationTabs() {
 }
 
 export function SendNotificationPage() {
-  const [audience, setAudience] =
-    useState<(typeof AUDIENCES)[number]["key"]>("customers");
-  const [segment, setSegment] = useState("All selected users");
-  const [title, setTitle] = useState("Summer Promo — 15% Off This Weekend!");
-  const [body, setBody] = useState(
-    "Book any cleaning service this Saturday or Sunday and get 15% off. Use code SUMMER25 at checkout. Valid for first-time and returning customers!",
-  );
+  const navigate = useNavigate();
+  const [audience, setAudience] = useState<AudienceKey>("all_clients");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [notifType, setNotifType] = useState("Promotion");
-  const [deepLink, setDeepLink] = useState("Home Screen");
-  const [scheduleLater, setScheduleLater] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const sendMutation = useSendNotificationBroadcast();
+
+  const audienceLabel = useMemo(
+    () => AUDIENCES.find((a) => a.key === audience)?.label ?? audience,
+    [audience],
+  );
+
+  const isFormValid = title.trim().length > 0 && body.trim().length > 0;
+
+  function handleSendClick() {
+    if (!isFormValid) return;
+    setConfirmOpen(true);
+  }
+
+  async function handleConfirmSend() {
+    setConfirmOpen(false);
+    const payload: SendBroadcastPayload = {
+      title: title.trim(),
+      body: body.trim(),
+      segment: audience,
+    };
+
+    try {
+      const result = await sendMutation.mutateAsync(payload);
+      setTitle("");
+      setBody("");
+      navigate("/notifications/history", {
+        state: { justSentBroadcastId: result.broadcast_id },
+      });
+    } catch {
+      // error state is surfaced below via sendMutation.isError
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -101,22 +128,9 @@ export function SendNotificationPage() {
                     >
                       {a.label}
                     </p>
-                    <p className="mt-0.5 text-xs text-text-muted">{a.users}</p>
                   </button>
                 );
               })}
-            </div>
-
-            <div className="mt-4">
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                Segment / Filter (optional)
-              </label>
-              <input
-                type="text"
-                value={segment}
-                onChange={(e) => setSegment(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-              />
             </div>
           </div>
 
@@ -134,7 +148,8 @@ export function SendNotificationPage() {
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
+                  placeholder="e.g. Summer Promo — 15% Off This Weekend!"
+                  className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
                 />
               </div>
 
@@ -146,86 +161,55 @@ export function SendNotificationPage() {
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={3}
+                  placeholder="Write the notification message…"
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Notification Type
-                  </label>
-                  <select
-                    value={notifType}
-                    onChange={(e) => setNotifType(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  >
-                    <option>Promotion</option>
-                    <option>Jobs</option>
-                    <option>System</option>
-                    <option>Feature</option>
-                    <option>Payment</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Deep Link (optional)
-                  </label>
-                  <select
-                    value={deepLink}
-                    onChange={(e) => setDeepLink(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  >
-                    <option>Home Screen</option>
-                    <option>Bookings</option>
-                    <option>Promotions</option>
-                    <option>None</option>
-                  </select>
-                </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                  Notification Type (label only)
+                </label>
+                <select
+                  value={notifType}
+                  onChange={(e) => setNotifType(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+                >
+                  <option>Promotion</option>
+                  <option>Jobs</option>
+                  <option>System</option>
+                  <option>Feature</option>
+                  <option>Payment</option>
+                </select>
+                <p className="mt-1 text-xs text-text-muted">
+                  Note: the backend currently only stores segment, title, and
+                  body — type is not yet persisted per broadcast.
+                </p>
               </div>
 
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-text-primary">
-                    Schedule for later
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    Set a specific send time
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={scheduleLater}
-                  onClick={() => setScheduleLater((v) => !v)}
-                  className={clsx(
-                    "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-                    scheduleLater ? "bg-brand-blue" : "bg-border",
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      "absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-                      scheduleLater ? "translate-x-5" : "translate-x-0",
-                    )}
-                  />
-                </button>
-              </div>
+              {sendMutation.isError && (
+                <p className="text-sm text-danger">
+                  Failed to send notification
+                  {sendMutation.error instanceof Error
+                    ? `: ${sendMutation.error.message}`
+                    : "."}
+                </p>
+              )}
             </div>
 
             <div className="mt-5 flex items-center gap-3">
               <button
                 type="button"
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-success hover:bg-emerald-100"
+                disabled={!isFormValid || sendMutation.isPending}
+                onClick={handleSendClick}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-success hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Send size={15} />
-                Send Now
-              </button>
-              <button
-                type="button"
-                className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary hover:bg-surface-muted"
-              >
-                Save Draft
+                {sendMutation.isPending ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Send size={15} />
+                )}
+                {sendMutation.isPending ? "Sending…" : "Send Now"}
               </button>
             </div>
           </div>
@@ -246,30 +230,60 @@ export function SendNotificationPage() {
               </div>
               <span className="text-xs text-white/50">now</span>
             </div>
-            <p className="mt-2.5 text-sm font-semibold leading-snug">{title}</p>
-            <p className="mt-1 text-xs text-white/70 line-clamp-2">{body}</p>
+            <p className="mt-2.5 text-sm font-semibold leading-snug">
+              {title || "Notification title"}
+            </p>
+            <p className="mt-1 text-xs text-white/70 line-clamp-2">
+              {body || "Notification body will appear here."}
+            </p>
           </div>
 
           <div className="mt-5 divide-y divide-border text-sm">
             <div className="flex items-center justify-between py-2.5 first:pt-0">
               <span className="text-text-secondary">Recipients</span>
               <span className="font-semibold text-brand-blue">
-                {AUDIENCE_LABELS[audience]}
+                {audienceLabel}
               </span>
             </div>
-            <div className="flex items-center justify-between py-2.5">
-              <span className="text-text-secondary">Type</span>
-              <span className="font-medium text-text-primary">{notifType}</span>
-            </div>
             <div className="flex items-center justify-between py-2.5 last:pb-0">
-              <span className="text-text-secondary">Schedule</span>
+              <span className="text-text-secondary">Type</span>
               <span className="font-medium text-text-primary">
-                {scheduleLater ? "Scheduled" : "Send immediately"}
+                {notifType}
               </span>
             </div>
           </div>
         </div>
       </div>
+
+      {confirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-xl">
+            <h4 className="font-semibold text-text-primary">
+              Send notification now?
+            </h4>
+            <p className="mt-2 text-sm text-text-secondary">
+              This will send "{title}" to <strong>{audienceLabel}</strong>{" "}
+              immediately. This cannot be undone.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSend}
+                className="rounded-lg bg-brand-blue px-3 py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+              >
+                Confirm & Send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

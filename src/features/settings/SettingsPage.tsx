@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
+import { usePlatformSettings, useUpdatePlatformSettings } from "./useSettings";
+import type { SettingsPayload } from "./settingsApi";
 
 function SettingsTabs() {
   return (
@@ -51,9 +53,20 @@ function Field({
           "w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20",
           muted ? "bg-surface-muted" : "bg-surface",
         )}
+        disabled={muted}
       />
     </div>
   );
+}
+
+function formatCurrencyInput(value: string | number | null | undefined) {
+  const normalized = String(value ?? "").replace(/[^0-9.]/g, "");
+  return normalized ? `€${normalized}` : "€0.00";
+}
+
+function formatPercentageInput(value: string | number | null | undefined) {
+  const normalized = String(value ?? "").replace(/[^0-9]/g, "");
+  return normalized ? `${normalized}%` : "0%";
 }
 
 function Toggle({
@@ -95,11 +108,21 @@ function Toggle({
 }
 
 export function SettingsPage() {
+  const {
+    data: settings,
+    isLoading: isLoadingSettings,
+    isError,
+    error,
+  } = usePlatformSettings();
+  const updateMutation = useUpdatePlatformSettings();
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const [platformName, setPlatformName] = useState("CleanNow");
-  const [supportEmail, setSupportEmail] = useState("support@cleannow.de");
-  const [supportPhone, setSupportPhone] = useState("+49 821 45095341");
-  const [region, setRegion] = useState("Augsburg, Germany");
-  const [currency, setCurrency] = useState("EUR — Euro");
+  const [supportEmail, setSupportEmail] = useState("");
+  const [supportPhone, setSupportPhone] = useState("");
+  const [region, setRegion] = useState("");
+  const [currency, setCurrency] = useState("EUR");
 
   const [expiryTime, setExpiryTime] = useState("15");
   const [maxAdvanceDays, setMaxAdvanceDays] = useState("60");
@@ -108,7 +131,9 @@ export function SettingsPage() {
   const [allowSameDay, setAllowSameDay] = useState(true);
   const [expressJobSurcharge, setExpressJobSurcharge] = useState(true);
 
-  const [freeCancellationWindow, setFreeCancellationWindow] = useState("24");
+  const [earlyCancellationWindow, setEarlyCancellationWindow] = useState("24");
+  const [earlyCancellationFee, setEarlyCancellationFee] = useState("€0.00");
+  const [lateCancellationWindow, setLateCancellationWindow] = useState("6");
   const [lateCancellationFee, setLateCancellationFee] = useState("€20.00");
   const [feeSplitCleaner, setFeeSplitCleaner] = useState("75%");
   const [feeSplitPlatform, setFeeSplitPlatform] = useState("25%");
@@ -119,12 +144,125 @@ export function SettingsPage() {
   const [minPayoutThreshold, setMinPayoutThreshold] = useState("€10.00");
   const [autoPayoutEnabled, setAutoPayoutEnabled] = useState(true);
   const [requireReviewLarge, setRequireReviewLarge] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
 
-  const handleSaveChanges = () => {
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+  useEffect(() => {
+    if (!settings) {
+      return;
+    }
+
+    setPlatformName(settings.platform_name || "CleanNow");
+    setSupportEmail(settings.support_email || "");
+    setSupportPhone(settings.support_phone || "");
+    setRegion(settings.region || "");
+    setCurrency(settings.currency || "EUR");
+
+    setExpiryTime(String(settings.expiry_time_minutes ?? 15));
+    setMaxAdvanceDays(String(settings.max_advance_days ?? 60));
+    setMinLeadTime(String(settings.min_lead_time_hours ?? 2));
+    setAllowRecurring(settings.allow_recurring ?? true);
+    setAllowSameDay(settings.allow_same_day ?? true);
+    setExpressJobSurcharge(settings.express_job_surcharge ?? true);
+
+    setEarlyCancellationWindow(
+      String(settings.early_cancellation_window_hours ?? settings.free_cancellation_window_hours ?? 24),
+    );
+    setEarlyCancellationFee(formatCurrencyInput(settings.early_cancellation_fee_amount ?? "0.00"));
+    setLateCancellationWindow(String(settings.late_cancellation_window_hours ?? 6));
+    setLateCancellationFee(formatCurrencyInput(settings.late_cancellation_fee_amount));
+    setFeeSplitCleaner(formatPercentageInput(settings.fee_split_cleaner_percent));
+    setFeeSplitPlatform(formatPercentageInput(settings.fee_split_platform_percent));
+    setWaiveFirstCancellation(settings.waive_first_cancellation ?? true);
+
+    setPayoutSchedule(settings.payout_schedule || "Weekly (every Monday)");
+    setPayoutDelay(String(settings.payout_delay_hours ?? 24));
+    setMinPayoutThreshold(formatCurrencyInput(settings.min_payout_threshold_amount));
+    setAutoPayoutEnabled(settings.auto_payout_enabled ?? true);
+    setRequireReviewLarge(settings.require_review_large_payouts ?? false);
+  }, [settings]);
+
+  const handleSaveChanges = async () => {
+    try {
+      setSaveError(null);
+      setSaveSuccess(false);
+      const payload: Partial<SettingsPayload> = {
+        platform_name: platformName,
+        support_email: supportEmail,
+        support_phone: supportPhone,
+        region: region,
+        currency: currency,
+        expiry_time_minutes: parseInt(expiryTime, 10) || 15,
+        max_advance_days: parseInt(maxAdvanceDays, 10) || 60,
+        min_lead_time_hours: parseInt(minLeadTime, 10) || 2,
+        allow_recurring: allowRecurring,
+        allow_same_day: allowSameDay,
+        express_job_surcharge: expressJobSurcharge,
+        early_cancellation_window_hours: parseInt(earlyCancellationWindow, 10) || 24,
+        early_cancellation_fee_amount: earlyCancellationFee.replace(/[^0-9.]/g, ""),
+        late_cancellation_window_hours: parseInt(lateCancellationWindow, 10) || 6,
+        free_cancellation_window_hours: parseInt(earlyCancellationWindow, 10) || 24,
+        late_cancellation_fee_amount: lateCancellationFee.replace(/[^0-9.]/g, ""),
+        fee_split_cleaner_percent: feeSplitCleaner.replace(/[^0-9]/g, ""),
+        fee_split_platform_percent: feeSplitPlatform.replace(/[^0-9]/g, ""),
+        waive_first_cancellation: waiveFirstCancellation,
+        payout_schedule: payoutSchedule,
+        payout_delay_hours: parseInt(payoutDelay, 10) || 24,
+        min_payout_threshold_amount: minPayoutThreshold.replace(/[^0-9.]/g, ""),
+        auto_payout_enabled: autoPayoutEnabled,
+        require_review_large_payouts: requireReviewLarge,
+      };
+      const updatedSettings = await updateMutation.mutateAsync(payload);
+      setSaveSuccess(true);
+      if (updatedSettings) {
+        setPlatformName(updatedSettings.platform_name || "CleanNow");
+        setSupportEmail(updatedSettings.support_email || "");
+        setSupportPhone(updatedSettings.support_phone || "");
+        setRegion(updatedSettings.region || "");
+        setCurrency(updatedSettings.currency || "EUR");
+
+        setExpiryTime(String(updatedSettings.expiry_time_minutes ?? 15));
+        setMaxAdvanceDays(String(updatedSettings.max_advance_days ?? 60));
+        setMinLeadTime(String(updatedSettings.min_lead_time_hours ?? 2));
+        setAllowRecurring(updatedSettings.allow_recurring ?? true);
+        setAllowSameDay(updatedSettings.allow_same_day ?? true);
+        setExpressJobSurcharge(updatedSettings.express_job_surcharge ?? true);
+
+        setEarlyCancellationWindow(
+          String(updatedSettings.early_cancellation_window_hours ?? updatedSettings.free_cancellation_window_hours ?? 24),
+        );
+        setEarlyCancellationFee(formatCurrencyInput(updatedSettings.early_cancellation_fee_amount ?? "0.00"));
+        setLateCancellationWindow(String(updatedSettings.late_cancellation_window_hours ?? 6));
+        setLateCancellationFee(formatCurrencyInput(updatedSettings.late_cancellation_fee_amount));
+        setFeeSplitCleaner(formatPercentageInput(updatedSettings.fee_split_cleaner_percent));
+        setFeeSplitPlatform(formatPercentageInput(updatedSettings.fee_split_platform_percent));
+        setWaiveFirstCancellation(updatedSettings.waive_first_cancellation ?? true);
+
+        setPayoutSchedule(updatedSettings.payout_schedule || "Weekly (every Monday)");
+        setPayoutDelay(String(updatedSettings.payout_delay_hours ?? 24));
+        setMinPayoutThreshold(formatCurrencyInput(updatedSettings.min_payout_threshold_amount));
+        setAutoPayoutEnabled(updatedSettings.auto_payout_enabled ?? true);
+        setRequireReviewLarge(updatedSettings.require_review_large_payouts ?? false);
+      }
+      window.setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error) {
+      setSaveSuccess(false);
+      setSaveError(error instanceof Error ? error.message : "Failed to save settings");
+    }
   };
+
+  if (isLoadingSettings) {
+    return <div className="text-text-secondary">Loading settings...</div>;
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-xl border border-danger bg-red-50 p-4 text-sm text-text-primary">
+        <p className="font-semibold">Unable to load settings</p>
+        <p className="mt-1 text-text-secondary">
+          {error instanceof Error ? error.message : "Please try again in a moment."}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -146,6 +284,14 @@ export function SettingsPage() {
                 <p className="font-semibold text-text-primary">
                   ✓ Changes saved successfully
                 </p>
+              </div>
+            </div>
+          )}
+          {saveError && (
+            <div className="rounded-xl border border-danger bg-red-50 p-4 flex gap-3">
+              <div className="text-sm">
+                <p className="font-semibold text-text-primary">Error</p>
+                <p className="text-text-secondary">{saveError}</p>
               </div>
             </div>
           )}
@@ -232,12 +378,22 @@ export function SettingsPage() {
             </h3>
             <div className="space-y-4">
               <Field
-                label="Free Cancellation Window (hours before)"
-                value={freeCancellationWindow}
-                onChange={setFreeCancellationWindow}
+                label="Early Cancellation Window (hours)"
+                value={earlyCancellationWindow}
+                onChange={setEarlyCancellationWindow}
               />
               <Field
-                label="Cancellation Fee — Late (<24h)"
+                label="Early Cancellation Fee"
+                value={earlyCancellationFee}
+                onChange={setEarlyCancellationFee}
+              />
+              <Field
+                label="Late Cancellation Window (hours)"
+                value={lateCancellationWindow}
+                onChange={setLateCancellationWindow}
+              />
+              <Field
+                label="Late Cancellation Fee"
                 value={lateCancellationFee}
                 onChange={setLateCancellationFee}
               />
@@ -301,9 +457,10 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={handleSaveChanges}
-          className="rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors"
+          disabled={updateMutation.isPending}
+          className="rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Save Changes
+          {updateMutation.isPending ? "Saving..." : "Save Changes"}
         </button>
       </div>
     </div>

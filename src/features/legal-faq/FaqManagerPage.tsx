@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import {
@@ -10,14 +10,15 @@ import {
   Sparkles,
   UserCircle,
 } from "lucide-react";
+import type { FAQItem } from "./types";
+import {
+  useFAQs,
+  useCreateFAQ,
+  useUpdateFAQ,
+  useDeleteFAQ,
+} from "./useLegal";
 
-type FaqItem = {
-  id: string;
-  category: string;
-  question: string;
-  answer: string;
-  sortOrder: number;
-};
+// local FaqItem type removed; using API `FAQItem` from types.ts
 
 const CATEGORIES = [
   "All",
@@ -34,79 +35,7 @@ const CATEGORY_ICONS: Record<string, typeof Package> = {
   Account: UserCircle,
 };
 
-const FAQ_ITEMS: FaqItem[] = [
-  {
-    id: "book-service",
-    category: "Bookings",
-    question: "How do I book a cleaning service?",
-    answer:
-      "Select a service from the home screen, configure your rooms and extras, choose a date and time, and complete payment. A cleaner will be automatically assigned.",
-    sortOrder: 1,
-  },
-  {
-    id: "choose-cleaner",
-    category: "Bookings",
-    question: "Can I choose my cleaner?",
-    answer:
-      "No — CleanNow automatically assigns the best available cleaner for your booking. All cleaners are verified and insured professionals.",
-    sortOrder: 2,
-  },
-  {
-    id: "cancel-booking",
-    category: "Bookings",
-    question: "How can I cancel a booking?",
-    answer:
-      "Go to My Bookings, select the booking, and tap Cancel. Full refund if cancelled more than 24h before. A €10–20 fee applies within 24 hours.",
-    sortOrder: 3,
-  },
-  {
-    id: "reschedule-booking",
-    category: "Bookings",
-    question: "Can I reschedule a booking?",
-    answer:
-      "Yes, go to My Bookings and select Reschedule. Subject to cleaner availability for the new date and time.",
-    sortOrder: 4,
-  },
-  {
-    id: "payment-methods",
-    category: "Payments",
-    question: "What payment methods are accepted?",
-    answer: "We accept all major credit/debit cards and PayPal via Stripe.",
-    sortOrder: 1,
-  },
-  {
-    id: "refund-timing",
-    category: "Payments",
-    question: "How long do refunds take?",
-    answer:
-      "Refunds are processed within 5–10 business days, depending on your bank.",
-    sortOrder: 2,
-  },
-  {
-    id: "become-cleaner",
-    category: "Cleaners",
-    question: "How do I become a CleanNow cleaner?",
-    answer:
-      "Apply through the Cleaners app. You'll need a government ID, liability insurance, and a signed partner agreement.",
-    sortOrder: 1,
-  },
-  {
-    id: "cleaner-payout-schedule",
-    category: "Cleaners",
-    question: "When do I get paid?",
-    answer:
-      "Payouts are processed weekly, every Monday, for jobs completed the prior week.",
-    sortOrder: 2,
-  },
-  {
-    id: "delete-account",
-    category: "Account",
-    question: "How do I delete my account?",
-    answer:
-      "Go to Settings → Account → Delete Account. This is permanent and complies with GDPR Art. 17.",
-    sortOrder: 1,
-  },
-];
+// data-driven via API
 
 function LegalFaqTabs() {
   return (
@@ -130,21 +59,93 @@ function LegalFaqTabs() {
 export function FaqManagerPage() {
   const [activeCategory, setActiveCategory] =
     useState<(typeof CATEGORIES)[number]>("All");
-  const [selectedId, setSelectedId] = useState(FAQ_ITEMS[0].id);
+  const { data: faqData } = useFAQs({ page: 1, limit: 200 });
+  const items: FAQItem[] = faqData?.items ?? [];
 
-  const selected = FAQ_ITEMS.find((f) => f.id === selectedId) ?? FAQ_ITEMS[0];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = items.find((f) => f.id === selectedId) ?? items[0] ?? null;
 
-  const [category, setCategory] = useState(selected.category);
-  const [question, setQuestion] = useState(selected.question);
-  const [answer, setAnswer] = useState(selected.answer);
-  const [sortOrder, setSortOrder] = useState(String(selected.sortOrder));
+  const [category, setCategory] = useState(selected?.category ?? "Bookings");
+  const [question, setQuestion] = useState(selected?.question ?? "");
+  const [answer, setAnswer] = useState(selected?.answer ?? "");
+  const [sortOrder, setSortOrder] = useState(String(selected?.display_order ?? 1));
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  function selectItem(item: FaqItem) {
+  const createMutation = useCreateFAQ();
+  const updateMutation = useUpdateFAQ();
+  const deleteMutation = useDeleteFAQ();
+
+  useEffect(() => {
+    if (!selectedId && items.length > 0) {
+      setSelectedId(items[0].id);
+    }
+  }, [items, selectedId]);
+
+  useEffect(() => {
+    setCategory(selected?.category ?? "Bookings");
+    setQuestion(selected?.question ?? "");
+    setAnswer(selected?.answer ?? "");
+    setSortOrder(String(selected?.display_order ?? 1));
+    setSaveError(null);
+  }, [selected]);
+
+  function selectItem(item: FAQItem) {
     setSelectedId(item.id);
-    setCategory(item.category);
-    setQuestion(item.question);
-    setAnswer(item.answer);
-    setSortOrder(String(item.sortOrder));
+  }
+
+  async function handleAdd(cat: string) {
+    setSaveError(null);
+    try {
+      const created = await createMutation.mutateAsync({
+        question: "New question",
+        answer: "New answer",
+        category: cat,
+        display_order: 999,
+      });
+      setSelectedId(created.id);
+      setQuestion(created.question ?? "");
+      setAnswer(created.answer ?? "");
+      setCategory(created.category ?? cat);
+      setSortOrder(String(created.display_order ?? 999));
+      setSaveSuccess("FAQ created.");
+      window.setTimeout(() => setSaveSuccess(null), 3000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to create FAQ.");
+    }
+  }
+
+  async function handleSave() {
+    setSaveError(null);
+    if (!selectedId) return;
+    try {
+      await updateMutation.mutateAsync({
+        id: selectedId,
+        payload: {
+          question: question.trim() || undefined,
+          answer: answer.trim() || undefined,
+          category,
+          display_order: Number(sortOrder) || 0,
+        },
+      });
+      setSaveSuccess("FAQ saved.");
+      window.setTimeout(() => setSaveSuccess(null), 3000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save FAQ.");
+    }
+  }
+
+  async function handleDelete() {
+    setSaveError(null);
+    if (!selectedId) return;
+    try {
+      await deleteMutation.mutateAsync(selectedId);
+      setSelectedId(null);
+      setSaveSuccess("FAQ deleted.");
+      window.setTimeout(() => setSaveSuccess(null), 3000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to delete FAQ.");
+    }
   }
 
   const categoriesToShow =
@@ -160,7 +161,7 @@ export function FaqManagerPage() {
             FAQ Management
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            {FAQ_ITEMS.length} FAQ items across 4 categories
+            {items.length} FAQ items across 4 categories
           </p>
         </div>
         <LegalFaqTabs />
@@ -187,8 +188,8 @@ export function FaqManagerPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           {categoriesToShow.map((cat) => {
-            const items = FAQ_ITEMS.filter((f) => f.category === cat).sort(
-              (a, b) => a.sortOrder - b.sortOrder,
+            const itemsForCat = items.filter((f) => f.category === cat).sort(
+              (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0),
             );
             const Icon = CATEGORY_ICONS[cat];
             return (
@@ -199,10 +200,11 @@ export function FaqManagerPage() {
                 <div className="flex items-center justify-between border-b border-border p-5 pb-4">
                   <h3 className="flex items-center gap-2 font-semibold text-text-primary">
                     <Icon size={16} className="text-text-secondary" />
-                    {cat} — {items.length} item{items.length !== 1 ? "s" : ""}
+                    {cat} — {itemsForCat.length} item{itemsForCat.length !== 1 ? "s" : ""}
                   </h3>
                   <button
                     type="button"
+                    onClick={() => handleAdd(cat)}
                     className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary hover:bg-surface-muted"
                   >
                     <Plus size={14} />
@@ -210,21 +212,17 @@ export function FaqManagerPage() {
                   </button>
                 </div>
                 <div className="divide-y divide-border">
-                  {items.map((item) => (
+                  {itemsForCat.map((item) => (
                     <div
                       key={item.id}
                       onClick={() => selectItem(item)}
                       className={clsx(
                         "cursor-pointer p-5 transition-colors",
-                        item.id === selectedId
-                          ? "bg-sky-50"
-                          : "hover:bg-surface-muted",
+                        item.id === selectedId ? "bg-sky-50" : "hover:bg-surface-muted",
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <p className="font-medium text-text-primary">
-                          {item.question}
-                        </p>
+                        <p className="font-medium text-text-primary">{item.question}</p>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
@@ -238,16 +236,18 @@ export function FaqManagerPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(item.id);
+                              handleDelete();
+                            }}
                             className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-50 text-danger hover:bg-red-100"
                           >
                             <Trash2 size={13} />
                           </button>
                         </div>
                       </div>
-                      <p className="mt-1.5 text-sm text-text-secondary">
-                        {item.answer}
-                      </p>
+                      <p className="mt-1.5 text-sm text-text-secondary">{item.answer}</p>
                     </div>
                   ))}
                 </div>
@@ -262,6 +262,16 @@ export function FaqManagerPage() {
           </h3>
 
           <div className="space-y-4">
+            {saveSuccess && (
+              <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+                {saveSuccess}
+              </div>
+            )}
+            {saveError && (
+              <div className="mb-3 rounded-lg border border-danger bg-red-50 p-3 text-sm text-danger">
+                {saveError}
+              </div>
+            )}
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
                 Category
@@ -317,15 +327,19 @@ export function FaqManagerPage() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                className="flex-1 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+                onClick={handleSave}
+                disabled={updateMutation.isPending}
+                className="flex-1 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Save
+                {updateMutation.isPending ? "Saving…" : "Save"}
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-red-50 px-5 py-2.5 text-sm font-semibold text-danger hover:bg-red-100"
+                onClick={handleDelete}
+                disabled={deleteMutation.isPending}
+                className="rounded-lg bg-red-50 px-5 py-2.5 text-sm font-semibold text-danger hover:bg-red-100 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Delete
+                {deleteMutation.isPending ? "Deleting…" : "Delete"}
               </button>
             </div>
           </div>

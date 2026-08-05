@@ -1,24 +1,47 @@
-import { create } from 'zustand'
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
-type AdminUser = {
-  id: string
-  name: string
-  email: string
-  role: string
-}
+export type AdminUser = {
+  id: string;
+  name: string;
+  full_name: string;
+  email: string;
+  role: string;
+  phone: string;
+  is_active: boolean;
+  email_verified: boolean;
+};
 
 type AuthState = {
-  admin: AdminUser | null
-  token: string | null
-  isAuthenticated: boolean
-  login: (admin: AdminUser, token: string) => void
-  logout: () => void
-}
+  admin: AdminUser | null;
+  token: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+  login: (admin: AdminUser, token: string, refreshToken: string) => void;
+  setTokens: (token: string, refreshToken: string) => void;
+  logout: () => void;
+};
 
-export const useAuthStore = create<AuthState>((set) => ({
-  admin: null,
-  token: null,
-  isAuthenticated: false,
-  login: (admin, token) => set({ admin, token, isAuthenticated: true }),
-  logout: () => set({ admin: null, token: null, isAuthenticated: false }),
-}))
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      admin: null,
+      token: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      login: (admin, token, refreshToken) =>
+        set({ admin, token, refreshToken, isAuthenticated: true }),
+      setTokens: (token, refreshToken) => set({ token, refreshToken }),
+      logout: () =>
+        set({
+          admin: null,
+          token: null,
+          refreshToken: null,
+          isAuthenticated: false,
+        }),
+    }),
+    {
+      name: "cleannow-auth",
+    },
+  ),
+);

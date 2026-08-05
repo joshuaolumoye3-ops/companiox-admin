@@ -8,6 +8,8 @@ import {
   FileText,
   AlertTriangle,
 } from "lucide-react";
+import type { AdminReportType } from "./reportsApi";
+import { useExportAdminReport } from "./useReports";
 
 function DateField({
   label,
@@ -35,8 +37,12 @@ function DateField({
 
 function ExportButtons({
   csvTone,
+  isLoading,
+  onCsv,
 }: {
   csvTone: "blue" | "green" | "amber" | "purple";
+  isLoading: boolean;
+  onCsv: () => void;
 }) {
   const csvClasses: Record<typeof csvTone, string> = {
     blue: "bg-brand-blue text-white hover:bg-brand-blue-dark",
@@ -46,17 +52,21 @@ function ExportButtons({
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <button
         type="button"
-        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${csvClasses[csvTone]}`}
+        onClick={onCsv}
+        disabled={isLoading}
+        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${csvClasses[csvTone]} disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <Download size={14} />
-        Export CSV
+        {isLoading ? "Preparing CSV…" : "Export CSV"}
       </button>
       <button
         type="button"
-        className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
+        disabled
+        title="PDF export coming soon"
+        className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary disabled:cursor-not-allowed disabled:opacity-60"
       >
         <FileText size={14} />
         Export PDF
@@ -74,21 +84,100 @@ export function ReportsPage() {
   const [revenueTo, setRevenueTo] = useState("2025-06-05");
   const [groupBy, setGroupBy] = useState("Day");
 
-  const [userType, setUserType] = useState("Both");
+  const [userType, setUserType] = useState("Customers");
   const [userStatus, setUserStatus] = useState("All");
 
   const [cleanerFrom, setCleanerFrom] = useState("2025-06-01");
   const [cleanerTo, setCleanerTo] = useState("2025-06-05");
   const [cleanerStatus, setCleanerStatus] = useState("All cleaners");
 
+  const [exportMessage, setExportMessage] = useState<{
+    type: "success" | "error" | "info";
+    text: string;
+  } | null>(null);
+
+  const exportMutation = useExportAdminReport();
+  const isExporting = exportMutation.isPending;
+
+  function buildStatusValue(value: string, unsetLabel: string) {
+    return value === unsetLabel ? "" : value;
+  }
+
+  function mapBookingStatus(value: string) {
+    switch (value) {
+      case "Confirmed":
+        return "CONFIRMED";
+      case "In Progress":
+        return "IN_PROGRESS";
+      case "Completed":
+        return "COMPLETED";
+      case "Cancelled":
+        return "CANCELLED_FULL_REFUND,CANCELLED_WITH_FEE,BOOKING_EXPIRED";
+      case "Disputed":
+        return "DISPUTED";
+      default:
+        return "";
+    }
+  }
+
+  function createDownload(blob: Blob, filename: string) {
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
+  async function handleExport(
+    reportType: AdminReportType,
+    filters: Record<string, unknown>,
+  ) {
+    setExportMessage(null);
+
+    try {
+      const { blob, filename } = await exportMutation.mutateAsync({
+        reportType,
+        filters,
+        format: "csv",
+      });
+
+      createDownload(blob, filename);
+      setExportMessage({
+        type: "success",
+        text: `${filename} is downloading.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to export report. Please try again.";
+      setExportMessage({ type: "error", text: message });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-text-primary">Export Reports</h2>
         <p className="mt-1 text-sm text-text-secondary">
-          Download platform data as CSV or PDF
+          Download platform data as CSV. PDF export is coming soon.
         </p>
       </div>
+
+      {exportMessage ? (
+        <div
+          className={`rounded-xl border px-5 py-4 text-sm ${
+            exportMessage.type === "success"
+              ? "border-emerald-100 bg-emerald-50 text-success"
+              : "border-rose-100 bg-rose-50 text-danger"
+          }`}
+        >
+          {exportMessage.text}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="overflow-hidden rounded-xl border border-sky-100">
@@ -131,7 +220,17 @@ export function ReportsPage() {
               </select>
             </div>
             <div className="mt-5">
-              <ExportButtons csvTone="blue" />
+              <ExportButtons
+                csvTone="blue"
+                isLoading={isExporting}
+                onCsv={() =>
+                  handleExport("bookings", {
+                    status: mapBookingStatus(bookingsStatus),
+                    date_from: bookingsFrom,
+                    date_to: bookingsTo,
+                  })
+                }
+              />
             </div>
           </div>
         </div>
@@ -174,7 +273,17 @@ export function ReportsPage() {
               </select>
             </div>
             <div className="mt-5">
-              <ExportButtons csvTone="green" />
+              <ExportButtons
+                csvTone="green"
+                isLoading={isExporting}
+                onCsv={() =>
+                  handleExport("revenue", {
+                    date_from: revenueFrom,
+                    date_to: revenueTo,
+                    group_by: groupBy,
+                  })
+                }
+              />
             </div>
           </div>
         </div>
@@ -194,14 +303,13 @@ export function ReportsPage() {
             <div className="mt-4 grid grid-cols-2 gap-4">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                  User Type
+                  Account Type
                 </label>
                 <select
                   value={userType}
                   onChange={(e) => setUserType(e.target.value)}
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
                 >
-                  <option>Both</option>
                   <option>Customers</option>
                   <option>Cleaners</option>
                 </select>
@@ -234,7 +342,15 @@ export function ReportsPage() {
             </div>
 
             <div className="mt-5">
-              <ExportButtons csvTone="amber" />
+              <ExportButtons
+                csvTone="amber"
+                isLoading={isExporting}
+                onCsv={() =>
+                  handleExport(userType === "Cleaners" ? "cleaners" : "customers", {
+                    status: buildStatusValue(userStatus, "All"),
+                  })
+                }
+              />
             </div>
           </div>
         </div>
@@ -279,7 +395,17 @@ export function ReportsPage() {
               </select>
             </div>
             <div className="mt-5">
-              <ExportButtons csvTone="purple" />
+              <ExportButtons
+                csvTone="purple"
+                isLoading={isExporting}
+                onCsv={() =>
+                  handleExport("cleaners", {
+                    status: buildStatusValue(cleanerStatus, "All cleaners"),
+                    date_from: cleanerFrom,
+                    date_to: cleanerTo,
+                  })
+                }
+              />
             </div>
           </div>
         </div>

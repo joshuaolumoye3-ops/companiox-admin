@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
-import { AlertTriangle, ArrowRight, Check } from "lucide-react";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
+import { overrideBookingStatus } from "./bookingsApi";
 
 type StatusOption = {
   key: string;
@@ -14,25 +15,25 @@ type StatusOption = {
 
 const STATUS_OPTIONS: StatusOption[] = [
   {
-    key: "pending",
+    key: "PENDING",
     label: "Pending Payment",
     tone: "amber",
     description: "Awaiting customer payment",
   },
   {
-    key: "confirmed",
+    key: "CONFIRMED",
     label: "Confirmed",
     tone: "blue",
     description: "Paid and cleaner assigned",
   },
   {
-    key: "completed",
+    key: "COMPLETED",
     label: "Completed",
     tone: "green",
     description: "Job done, release payment",
   },
   {
-    key: "cancelled",
+    key: "CANCELLED",
     label: "Cancelled",
     tone: "red",
     description: "Cancel and trigger refund",
@@ -41,24 +42,47 @@ const STATUS_OPTIONS: StatusOption[] = [
 
 export function BookingOverridePage() {
   const { id } = useParams();
-  const bookingId = id ?? "KM-1284";
+  const bookingId = id ?? "";
+  const navigate = useNavigate();
   const setPageHeader = usePageHeaderStore((s) => s.setPageHeader);
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
 
-  const [selected, setSelected] = useState("completed");
-  const [notifyCustomer, setNotifyCustomer] = useState(true);
-  const [notifyCleaner, setNotifyCleaner] = useState(true);
+  const [selected, setSelected] = useState("COMPLETED");
   const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setPageHeader([
-      { label: `Booking #${bookingId}`, to: `/bookings/${bookingId}` },
+      { label: `Booking #${bookingId.slice(0, 8)}`, to: `/bookings/${bookingId}` },
       { label: "Override Status" },
     ]);
     return () => clearPageHeader();
   }, [bookingId, setPageHeader, clearPageHeader]);
 
-  const selectedOption = STATUS_OPTIONS.find((o) => o.key === selected)!;
+  // const selectedOption = STATUS_OPTIONS.find((o) => o.key === selected)!;
+
+  async function handleApply() {
+    setError(null);
+    if (!reason.trim()) {
+      setError("Please provide a reason for this override.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await overrideBookingStatus(bookingId, {
+        new_status: selected,
+        reason: reason.trim(),
+      });
+      navigate(`/bookings/${bookingId}`);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ?? "Failed to override booking status.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -67,7 +91,7 @@ export function BookingOverridePage() {
           Override Booking Status
         </h2>
         <p className="mt-1 text-sm text-text-secondary">
-          Manually change the status for booking #{bookingId}
+          Manually change the status for booking #{bookingId.slice(0, 8)}
         </p>
       </div>
 
@@ -84,26 +108,11 @@ export function BookingOverridePage() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-surface border border-border p-5">
-          <h3 className="mb-4 font-semibold text-text-primary">
-            Current State
-          </h3>
-          <div className="flex items-center gap-4">
-            <div className="flex-1 rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Booking Status</p>
-              <div className="mt-1.5">
-                <StatusBadge label="In Progress" tone="blue" />
-              </div>
-            </div>
-            <ArrowRight size={18} className="shrink-0 text-text-muted" />
-            <div className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-              <p className="text-xs text-text-muted">New Status</p>
-              <p className="mt-1.5 font-semibold text-success">
-                {selectedOption.label}
-              </p>
-            </div>
+        {error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {error}
           </div>
-        </div>
+        )}
 
         <div className="rounded-xl bg-surface border border-border p-5">
           <h3 className="mb-4 font-semibold text-text-primary">
@@ -159,81 +168,28 @@ export function BookingOverridePage() {
           />
         </div>
 
-        {/* Notify Parties */}
-        <div className="rounded-xl bg-surface border border-border">
-          <p className="border-b border-border px-5 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
-            Notify Parties
-          </p>
-          <div className="divide-y divide-border px-5">
-            <ToggleRow
-              label="Notify customer"
-              meta="sarah@email.com"
-              checked={notifyCustomer}
-              onChange={setNotifyCustomer}
-            />
-            <ToggleRow
-              label="Notify cleaner"
-              meta="maria@cleannow.de"
-              checked={notifyCleaner}
-              onChange={setNotifyCleaner}
-            />
-          </div>
-        </div>
-
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="flex items-center gap-2 rounded-lg bg-emerald-100 px-34 py-2.5 text-sm font-semibold text-success hover:bg-emerald-200"
+            onClick={handleApply}
+            disabled={isSubmitting}
+            className="flex items-center gap-2 rounded-lg bg-emerald-100 px-6 py-2.5 text-sm font-semibold text-success hover:bg-emerald-200 disabled:opacity-60"
           >
-            <Check size={16} />
+            {isSubmitting ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Check size={16} />
+            )}
             Apply Override
           </button>
           <Link
             to={`/bookings/${bookingId}`}
-            className="rounded-lg border border-border bg-surface px-40 py-2.5 text-sm font-semibold text-text-secondary hover:bg-surface-muted"
+            className="rounded-lg border border-border bg-surface px-6 py-2.5 text-sm font-semibold text-text-secondary hover:bg-surface-muted"
           >
             Cancel
           </Link>
         </div>
       </div>
-    </div>
-  );
-}
-
-function ToggleRow({
-  label,
-  meta,
-  checked,
-  onChange,
-}: {
-  label: string;
-  meta: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between py-4">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{label}</p>
-        <p className="text-xs text-text-muted">{meta}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={clsx(
-          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-          checked ? "bg-brand-blue" : "bg-border",
-        )}
-      >
-        <span
-          className={clsx(
-            "absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-            checked ? "translate-x-5" : "translate-x-0",
-          )}
-        />
-      </button>
     </div>
   );
 }

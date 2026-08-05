@@ -21,6 +21,7 @@ import { RevenuePage } from "@/features/revenue/RevenuePage";
 import { TransactionsPage } from "@/features/transactions/TransactionsPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { RefundsPage } from "@/features/transactions/RefundsPage";
+import { PayoutDetailPage } from "@/features/payouts/PayoutDetailPage";
 import { PayoutsPage } from "@/features/payouts/PayoutsPage";
 import { ServicesPage } from "@/features/services/ServicesPage";
 import { SendNotificationPage } from "@/features/notifications/SendNotificationPage";
@@ -47,20 +48,18 @@ export const router = createBrowserRouter([
           { path: "/bookings/:id/override", element: <BookingOverridePage /> },
           { path: "/bookings/:id/dispute", element: <BookingDisputePage /> },
           { path: "/customers", element: <CustomersPage /> },
-          { path: "/customers/:slug", element: <CustomerDetailPage /> },
-          {
-            path: "/customers/:slug/actions",
-            element: <CustomerActionsPage />,
-          },
+          { path: "/customers/:id", element: <CustomerDetailPage /> },
+          { path: "/customers/:id/actions", element: <CustomerActionsPage />},
           { path: "/cleaners", element: <CleanersPage /> },
-          { path: "/cleaners/:slug", element: <CleanerDetailPage /> },
-          { path: "/cleaners/:slug/verify", element: <CleanerVerifyPage /> },
-          { path: "/cleaners/:slug/actions", element: <CleanerActionsPage /> },
+          { path: "/cleaners/:id", element: <CleanerDetailPage /> },
+          { path: "/cleaners/:id/verify", element: <CleanerVerifyPage /> },
+          { path: "/cleaners/:id/actions", element: <CleanerActionsPage /> },
           { path: "/revenue", element: <RevenuePage /> },
           { path: "/transactions", element: <TransactionsPage /> },
           { path: "/transactions/:id", element: <TransactionDetailPage /> },
           { path: "/refunds", element: <RefundsPage /> },
           { path: "/payouts", element: <PayoutsPage /> },
+          { path: "/payouts/:id", element: <PayoutDetailPage /> },
           { path: "/services", element: <ServicesPage /> },
           {
             path: "/notifications",

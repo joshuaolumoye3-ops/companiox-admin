@@ -1,137 +1,57 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { Search, Download } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Search, Download, Loader2, AlertCircle } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { useCustomersList } from "./useCustomersList";
+import type { AdminCustomer } from "./customersApi";
 
-const SUMMARY = [
-  { label: "TOTAL", value: "3,412" },
-  { label: "ACTIVE (30D)", value: "1,890", delta: "↑ 12%" },
-  { label: "NEW THIS MONTH", value: "94" },
-  { label: "SUSPENDED", value: "7", valueTone: "text-danger" },
-];
+const FILTERS = ["All", "Active", "Suspended"] as const;
 
-const FILTERS = ["All", "Active", "Suspended", "Recurring"] as const;
+function formatMoney(amountInMinorUnits: number) {
+  return `€${(amountInMinorUnits )}`;
+}
 
-type Customer = {
-  slug: string;
-  name: string;
-  email: string;
-  phone: string;
-  joined: string;
-  bookings: number;
-  spent: string;
-  lastActive: string;
-  status: string;
-  statusTone: StatusTone;
-  actionLabel: string;
-  actionTone: "default" | "danger";
-};
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+  });
+}
 
-const CUSTOMERS: Customer[] = [
-  {
-    slug: "sarah-mueller",
-    name: "Sarah Mueller",
-    email: "sarah@email.com",
-    phone: "+49 821 123456",
-    joined: "Jan 2025",
-    bookings: 8,
-    spent: "€720",
-    lastActive: "Today",
-    status: "Active",
-    statusTone: "green",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "tom-kraft",
-    name: "Tom Kraft",
-    email: "tom@work.de",
-    phone: "+49 821 234567",
-    joined: "Feb 2025",
-    bookings: 14,
-    spent: "€1,820",
-    lastActive: "Today",
-    status: "Recurring",
-    statusTone: "blue",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "anna-lange",
-    name: "Anna Lange",
-    email: "anna@home.de",
-    phone: "+49 821 345678",
-    joined: "Mar 2025",
-    bookings: 3,
-    spent: "€380",
-    lastActive: "3 days ago",
-    status: "Active",
-    statusTone: "green",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "marc-decker",
-    name: "Marc Decker",
-    email: "marc@email.de",
-    phone: "+49 821 456789",
-    joined: "Apr 2025",
-    bookings: 2,
-    spent: "€128",
-    lastActive: "Yesterday",
-    status: "Dispute Open",
-    statusTone: "amber",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "lisa-roth",
-    name: "Lisa Roth",
-    email: "lisa@email.de",
-    phone: "+49 821 567890",
-    joined: "Jan 2025",
-    bookings: 6,
-    spent: "€560",
-    lastActive: "2 days ago",
-    status: "Active",
-    statusTone: "green",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "felix-braun",
-    name: "Felix Braun",
-    email: "felix@corp.de",
-    phone: "+49 821 678901",
-    joined: "Dec 2024",
-    bookings: 22,
-    spent: "€3,180",
-    lastActive: "Today",
-    status: "Recurring",
-    statusTone: "blue",
-    actionLabel: "View",
-    actionTone: "default",
-  },
-  {
-    slug: "petra-weber",
-    name: "Petra Weber",
-    email: "petra@email.de",
-    phone: "+49 821 789012",
-    joined: "May 2025",
-    bookings: 1,
-    spent: "€49",
-    lastActive: "1 week ago",
-    status: "Suspended",
-    statusTone: "red",
-    actionLabel: "Review",
-    actionTone: "danger",
-  },
-];
+function statusFor(c: AdminCustomer): { label: string; tone: StatusTone } {
+  return c.is_active
+    ? { label: "Active", tone: "green" }
+    : { label: "Suspended", tone: "red" };
+}
 
 export function CustomersPage() {
-  const [activeFilter, setActiveFilter] =
-    useState<(typeof FILTERS)[number]>("All");
+  const {
+    customers,
+    total,
+    totalPages,
+    page,
+    setPage,
+    statusFilter,
+    setStatusFilter,
+    search,
+    setSearch,
+    isLoading,
+    error,
+  } = useCustomersList();
+
+  const activeCount = customers.filter((c) => c.is_active).length;
+  const suspendedCount = customers.filter((c) => !c.is_active).length;
+
+  const SUMMARY = [
+    { label: "TOTAL", value: total.toLocaleString() },
+    { label: "ACTIVE (PAGE)", value: activeCount.toString() },
+    { label: "SUSPENDED (PAGE)", value: suspendedCount.toString() },
+    {
+      label: "SUSPENDED",
+      value: suspendedCount.toString(),
+      valueTone: suspendedCount > 0 ? "text-danger" : undefined,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -139,7 +59,7 @@ export function CustomersPage() {
         <div>
           <h2 className="text-xl font-bold text-text-primary">All Customers</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            3,412 registered customers
+            {total.toLocaleString()} registered customers
           </p>
         </div>
         <button
@@ -168,7 +88,6 @@ export function CustomersPage() {
             >
               {s.value}
             </p>
-            {s.delta && <p className="mt-1 text-xs text-success">{s.delta}</p>}
           </div>
         ))}
       </div>
@@ -186,6 +105,11 @@ export function CustomersPage() {
             />
             <input
               type="text"
+              value={search}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
               placeholder="Search name, email, phone..."
               className="w-full rounded-lg border border-border bg-surface px-9 py-2 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
@@ -196,10 +120,13 @@ export function CustomersPage() {
               <button
                 key={f}
                 type="button"
-                onClick={() => setActiveFilter(f)}
+                onClick={() => {
+                  setPage(1);
+                  setStatusFilter(f);
+                }}
                 className={clsx(
                   "rounded-2xl px-3 py-2 text-sm font-medium transition-colors",
-                  activeFilter === f
+                  statusFilter === f
                     ? "bg-brand-blue text-white"
                     : "border border-border bg-surface text-text-secondary hover:bg-surface-muted",
                 )}
@@ -208,14 +135,14 @@ export function CustomersPage() {
               </button>
             ))}
           </div>
-
-          <select className="ml-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
-            <option>Sort: Recent</option>
-            <option>Sort: Total Spent</option>
-            <option>Sort: Most Bookings</option>
-            <option>Sort: Name A–Z</option>
-          </select>
         </div>
+
+        {error && (
+          <div className="mx-5 mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger">
+            <AlertCircle size={16} className="shrink-0" />
+            {error}
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -227,89 +154,141 @@ export function CustomersPage() {
                 <th className="px-5 py-2 font-semibold">Joined</th>
                 <th className="px-5 py-2 font-semibold">Bookings</th>
                 <th className="px-5 py-2 font-semibold">Total Spent</th>
-                <th className="px-5 py-2 font-semibold">Last Active</th>
                 <th className="px-5 py-2 font-semibold">Status</th>
                 <th className="px-5 py-2 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {CUSTOMERS.map((c) => (
-                <tr key={c.slug} className="border-t border-border">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 font-medium text-text-primary">
-                      {/* <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-sky text-xs">
-                        🙂
-                      </span> */}
-                      {c.name}
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10">
+                    <div className="flex items-center justify-center gap-2 text-text-secondary">
+                      <Loader2 size={16} className="animate-spin" />
+                      Loading customers...
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-text-secondary">{c.email}</td>
-                  <td className="px-5 py-3 text-text-secondary">{c.phone}</td>
-                  <td className="px-5 py-3 text-text-secondary">{c.joined}</td>
-                  <td className="px-5 py-3 text-text-secondary">
-                    {c.bookings}
-                  </td>
-                  <td className="px-5 py-3 font-medium text-text-primary">
-                    {c.spent}
-                  </td>
-                  <td className="px-5 py-3 text-text-secondary">
-                    {c.lastActive}
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge label={c.status} tone={c.statusTone} />
-                  </td>
-                  <td className="px-5 py-3">
-                    {c.actionTone === "danger" ? (
-                      <Link
-                        to={`/customers/${c.slug}/actions`}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
-                      >
-                        {c.actionLabel}
-                      </Link>
-                    ) : (
-                      <Link
-                        to={`/customers/${c.slug}`}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                      >
-                        {c.actionLabel}
-                      </Link>
-                    )}
+                </tr>
+              ) : customers.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-5 py-10 text-center text-text-secondary"
+                  >
+                    No customers found.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                customers.map((c) => {
+                  const status = statusFor(c);
+                  return (
+                    <tr key={c.id} className="border-t border-border">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2 font-medium text-text-primary">
+                          {c.full_name}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary">
+                        {c.email}
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary">
+                        {c.phone || "—"}
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary">
+                        {formatDate(c.created_at)}
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary">
+                        {c.total_bookings_count}
+                      </td>
+                      <td className="px-5 py-3 font-medium text-text-primary">
+                        {formatMoney(c.total_spent)}
+                      </td>
+                      <td className="px-5 py-3">
+                        <StatusBadge label={status.label} tone={status.tone} />
+                      </td>
+                      <td className="px-5 py-3">
+                        {c.is_active ? (
+                          <Link
+                            to={`/customers/${c.id}`}
+                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+                          >
+                            View
+                          </Link>
+                        ) : (
+                          <Link
+                            to={`/customers/${c.id}/actions`}
+                            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
+                          >
+                            Review
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
           <p className="text-sm text-text-secondary">
-            Showing 1–7 of 3,412 customers
+            {total === 0
+              ? "Showing 0 customers"
+              : `Showing ${(page - 1) * 20 + 1}–${Math.min(
+                  page * 20,
+                  total,
+                )} of ${total.toLocaleString()} customers`}
           </p>
           <div className="flex items-center gap-1">
-            {[1, 2, 3].map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={clsx(
-                  "h-8 w-8 rounded-lg border border-bordertext-sm font-medium",
-                  p === 1
-                    ? "bg-brand-blue text-white"
-                    : "text-text-secondary hover:bg-surface-muted",
-                )}
-              >
-                {p}
-              </button>
-            ))}
-            <span className="px-1 border border-border text-text-muted">…</span>
             <button
               type="button"
-              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
             >
-              488
+              ‹
             </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter(
+                (p) =>
+                  p === 1 ||
+                  p === totalPages ||
+                  Math.abs(p - page) <= 1,
+              )
+              .reduce<number[]>((acc, p) => {
+                if (acc.length && p - acc[acc.length - 1] > 1) acc.push(-1);
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p, idx) =>
+                p === -1 ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="px-1 border border-border text-text-muted"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={clsx(
+                      "h-8 w-8 rounded-lg border border-border text-sm font-medium",
+                      p === page
+                        ? "bg-brand-blue text-white"
+                        : "text-text-secondary hover:bg-surface-muted",
+                    )}
+                  >
+                    {p}
+                  </button>
+                ),
+              )}
             <button
               type="button"
-              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted"
+              disabled={page >= totalPages}
+              onClick={() => setPage(page + 1)}
+              className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
             >
               ›
             </button>

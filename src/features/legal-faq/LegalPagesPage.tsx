@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import {
@@ -9,15 +9,20 @@ import {
   Handshake,
   Info as InfoIcon,
 } from "lucide-react";
+import {
+  useLegalPage,
+  useLegalPages,
+  useUpdateLegalPage,
+} from "./useLegal";
 
-type LegalPage = {
+type LegalPageNavItem = {
   key: string;
   label: string;
   updated: string;
   icon: typeof FileText;
 };
 
-const PAGES: LegalPage[] = [
+const PAGES: LegalPageNavItem[] = [
   {
     key: "impressum",
     label: "Impressum",
@@ -70,27 +75,60 @@ function LegalFaqTabs() {
 }
 
 export function LegalPagesPage() {
-  const [selected, setSelected] = useState("impressum");
+  const { data: pages, isLoading: pagesLoading, isError: pagesError } = useLegalPages();
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [pageTitle, setPageTitle] = useState("");
+  const [pageContent, setPageContent] = useState("");
+  const [isPublished, setIsPublished] = useState(true);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
-  const [companyName, setCompanyName] = useState(
-    "K&M Gebäude-und Hausmeisterservice",
-  );
-  const [owner, setOwner] = useState("Kingsley Madila");
-  const [legalForm, setLegalForm] = useState("Einzelunternehmen");
-  const [address, setAddress] = useState(
-    "Schöpplerstr. 14, 86154 Augsburg, Germany",
-  );
-  const [email, setEmail] = useState("info@kmreinigung.de");
-  const [phone, setPhone] = useState("+49 821 45095341");
-  const [additionalContent, setAdditionalContent] = useState(
-    "Responsible for content according to § 55 para. 2 RStV: Kingsley Madila\nDispute resolution: We are not willing or obliged to participate in dispute resolution proceedings before a consumer arbitration board.",
-  );
+  const selectedPage = pages?.find((page) => page.slug === selectedSlug) ?? pages?.[0] ?? null;
 
-  const [genericBody, setGenericBody] = useState(
-    "Edit this page's content here. Supports basic formatting shown in the app and on the website.",
-  );
+  const {
+    data: pageData,
+    isLoading: pageLoading,
+    isError: pageError,
+  } = useLegalPage(selectedSlug);
 
-  const selectedPage = PAGES.find((p) => p.key === selected)!;
+  const updatePageMutation = useUpdateLegalPage();
+
+  useEffect(() => {
+    if (!selectedSlug && pages && pages.length > 0) {
+      setSelectedSlug(pages[0].slug);
+    }
+  }, [pages, selectedSlug]);
+
+  useEffect(() => {
+    if (pageData) {
+      setPageTitle(pageData.title);
+      setPageContent(pageData.content ?? "");
+      setIsPublished(pageData.is_published);
+      setSaveError(null);
+    }
+  }, [pageData]);
+
+  async function handleSave() {
+    setSaveError(null);
+    if (!selectedSlug) return;
+
+    try {
+      await updatePageMutation.mutateAsync({
+        slug: selectedSlug,
+        payload: {
+          title: pageTitle.trim() || undefined,
+          content: pageContent.trim() || undefined,
+          is_published: isPublished,
+        },
+      });
+      setSaveSuccess("Page saved successfully.");
+      window.setTimeout(() => setSaveSuccess(null), 3000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save page.");
+    }
+  }
+
+  const selectedPageMeta = selectedPage;
 
   return (
     <div className="space-y-6">
@@ -110,19 +148,31 @@ export function LegalPagesPage() {
             Pages
           </h3>
           <div className="p-2">
-            {PAGES.map((p) => {
-              const Icon = p.icon;
-              const isSelected = p.key === selected;
+            {pagesLoading && (
+              <div className="p-5 text-sm text-text-secondary">Loading pages…</div>
+            )}
+            {pagesError && (
+              <div className="p-5 text-sm text-danger">
+                Failed to load legal pages.
+              </div>
+            )}
+            {!pagesLoading && !pagesError && pages?.length === 0 && (
+              <div className="p-5 text-sm text-text-secondary">
+                No legal pages available.
+              </div>
+            )}
+
+            {!pagesLoading && !pagesError && pages?.map((page) => {
+              const Icon = PAGES.find((p) => p.key === page.slug)?.icon ?? FileText;
+              const isSelected = page.slug === selectedSlug;
               return (
                 <button
-                  key={p.key}
+                  key={page.slug}
                   type="button"
-                  onClick={() => setSelected(p.key)}
+                  onClick={() => setSelectedSlug(page.slug)}
                   className={clsx(
                     "flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors",
-                    isSelected
-                      ? "bg-brand-blue text-white"
-                      : "hover:bg-surface-muted",
+                    isSelected ? "bg-brand-blue text-white" : "hover:bg-surface-muted",
                   )}
                 >
                   <Icon
@@ -139,7 +189,7 @@ export function LegalPagesPage() {
                         isSelected ? "text-white" : "text-text-primary",
                       )}
                     >
-                      {p.label}
+                      {page.title}
                     </p>
                     <p
                       className={clsx(
@@ -147,7 +197,7 @@ export function LegalPagesPage() {
                         isSelected ? "text-white/70" : "text-text-muted",
                       )}
                     >
-                      {p.updated}
+                      Updated {new Date(page.updated_at).toLocaleDateString()}
                     </p>
                   </div>
                 </button>
@@ -158,9 +208,16 @@ export function LegalPagesPage() {
 
         <div className="rounded-xl bg-surface border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-semibold text-text-primary">
-              Editing: {selectedPage.label}
-            </h3>
+            <div>
+              <h3 className="font-semibold text-text-primary">
+                Editing: {selectedPageMeta?.title ?? "Legal page"}
+              </h3>
+              {selectedPageMeta && (
+                <p className="text-xs text-text-muted">
+                  slug: {selectedPageMeta.slug} · version {selectedPageMeta.version}
+                </p>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -170,9 +227,11 @@ export function LegalPagesPage() {
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+                onClick={handleSave}
+                disabled={updatePageMutation.isPending || pageLoading || !selectedPageMeta}
+                className="rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Save Changes
+                {updatePageMutation.isPending ? "Saving…" : "Save Changes"}
               </button>
             </div>
           </div>
@@ -185,105 +244,64 @@ export function LegalPagesPage() {
             </p>
           </div>
 
-          {selected === "impressum" ? (
-            <div className="mt-5 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                  Company Name
-                </label>
-                <input
-                  type="text"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Owner
-                  </label>
-                  <input
-                    type="text"
-                    value={owner}
-                    onChange={(e) => setOwner(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Legal Form
-                  </label>
-                  <input
-                    type="text"
-                    value={legalForm}
-                    onChange={(e) => setLegalForm(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                  Address
-                </label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Phone
-                  </label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                  Additional Content (HTML supported)
-                </label>
-                <textarea
-                  value={additionalContent}
-                  onChange={(e) => setAdditionalContent(e.target.value)}
-                  rows={4}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
-                />
-              </div>
+          {saveSuccess && (
+            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+              {saveSuccess}
             </div>
-          ) : (
-            <div className="mt-5">
+          )}
+
+          {saveError && (
+            <div className="mt-4 rounded-lg border border-danger bg-red-50 p-4 text-sm text-danger">
+              {saveError}
+            </div>
+          )}
+
+          <div className="mt-5 space-y-4">
+            <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                Page Content (HTML supported)
+                Page Title
               </label>
-              <textarea
-                value={genericBody}
-                onChange={(e) => setGenericBody(e.target.value)}
-                rows={10}
+              <input
+                type="text"
+                value={pageTitle}
+                onChange={(e) => setPageTitle(e.target.value)}
+                disabled={!selectedPageMeta}
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
               />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                Publication Status
+              </label>
+              <select
+                value={isPublished ? "Published" : "Draft"}
+                onChange={(e) => setIsPublished(e.target.value === "Published")}
+                disabled={!selectedPageMeta}
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+              >
+                <option>Published</option>
+                <option>Draft</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                Page Content (Markdown supported)
+              </label>
+              <textarea
+                value={pageContent}
+                onChange={(e) => setPageContent(e.target.value)}
+                rows={10}
+                disabled={!selectedPageMeta}
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+              />
+            </div>
+          </div>
+
+          {pageError && (
+            <div className="mt-4 text-sm text-danger">
+              Failed to load selected page content.
             </div>
           )}
         </div>

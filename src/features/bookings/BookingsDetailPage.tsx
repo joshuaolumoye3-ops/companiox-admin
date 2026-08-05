@@ -1,68 +1,105 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MessageSquare } from "lucide-react";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { MessageSquare, Loader2 } from "lucide-react";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
+import { useBookingDetail } from "./useBookingDetail";
 
-const TIMELINE = [
-  {
-    label: "Booking created",
-    meta: "05 Jun 09:15 · by customer",
-    state: "done" as const,
-  },
-  {
-    label: "Payment authorized",
-    meta: "05 Jun 09:16 · Visa ending 4321",
-    state: "done" as const,
-  },
-  {
-    label: "Cleaner assigned",
-    meta: "05 Jun 09:18 · Maria S. accepted",
-    state: "done" as const,
-  },
-  {
-    label: "Job started",
-    meta: "05 Jun 10:02 · cleaner checked in",
-    state: "active" as const,
-  },
-  { label: "Job completion (pending)", meta: "", state: "pending" as const },
-];
+const STATUS_TONE: Record<string, StatusTone> = {
+  COMPLETED: "green",
+  MATCHING: "amber",
+  PAYMENT_HELD: "amber",
+  IN_PROGRESS: "blue",
+  CONFIRMED: "blue",
+  CANCELLED: "gray",
+  DISPUTED: "red",
+};
+
+function formatCurrency(amount: number) {
+  return `₦${amount.toLocaleString()}`;
+}
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function formatDateTime(dateStr: string) {
+  return new Date(dateStr).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export function BookingDetailPage() {
   const { id } = useParams();
-  const bookingId = id ?? "KM-1284";
   const setPageHeader = usePageHeaderStore((s) => s.setPageHeader);
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
+  const { booking: data, isLoading, error } = useBookingDetail(id);
 
   useEffect(() => {
+    if (!data) return;
     setPageHeader(
-      [{ label: "Bookings", to: "/bookings" }, { label: `#${bookingId}` }],
-      { label: "In Progress", tone: "blue" },
+      [{ label: "Bookings", to: "/bookings" }, { label: `#${id?.slice(0, 8)}` }],
+      {
+        label: data.booking.status,
+        tone: STATUS_TONE[data.booking.status] ?? "gray",
+      },
     );
     return () => clearPageHeader();
-  }, [bookingId, setPageHeader, clearPageHeader]);
+  }, [data, id, setPageHeader, clearPageHeader]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 size={28} className="animate-spin text-brand-blue" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+        {error}
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  const { booking, client, cleaner, payment, service, address, refunds, status_logs } = data;
+
+  const commissionRate = 0.2;
+  const commission = Math.round(booking.total_price * commissionRate);
+  const cleanerPayout = booking.total_price - commission;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-text-primary">
-            Booking #{bookingId}
+            Booking #{booking.id.slice(0, 8)}
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Created 5 June 2025 at 09:15
+            Created {formatDateTime(booking.created_at)}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
-            to={`/bookings/${bookingId}/override`}
+            to={`/bookings/${booking.id}/override`}
             className="rounded-lg bg-amber-50 px-4 py-2 text-sm font-semibold text-warning hover:bg-amber-100"
           >
             Override Status
           </Link>
           <Link
-            to={`/bookings/${bookingId}/dispute`}
+            to={`/bookings/${booking.id}/dispute`}
             className="rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-danger hover:bg-red-100"
           >
             Flag Dispute
@@ -78,21 +115,27 @@ export function BookingDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
-        {/* ── Left column ── */}
+        {/* Left column */}
         <div className="space-y-5">
           <div className="rounded-xl bg-surface border border-border">
             <h3 className="border-b border-border p-5 pb-4 font-semibold text-text-primary">
               Booking Details
             </h3>
             <dl className="divide-y divide-border px-5">
-              <Row label="Service" value="🏠 Apartment Cleaning" />
-              <Row label="Date & Time" value="Thu 5 June 2025 · 10:00–12:00" />
-              <Row label="Address" value="Schöpplerstr. 14, 86154 Augsburg" />
-              <Row label="Rooms" value="3 rooms" />
-              <Row label="Extras" value="Window cleaning, Oven" />
-              <Row label="Frequency" value="One-time" />
-              <Row label="Duration Est." value="2 hours" />
-              <Row label="Special Notes" value="Ring bell 2, Floor 2" last />
+              <Row label="Service" value={service?.name ?? "—"} />
+              <Row
+                label="Date & Time"
+                value={`${formatDate(booking.scheduled_date)} · ${booking.scheduled_time}`}
+              />
+              <Row
+                label="Address"
+                value={
+                  address
+                    ? `${address.address_line1}${address.address_line2 ? ", " + address.address_line2 : ""}, ${address.city}, ${address.state}`
+                    : "—"
+                }
+              />
+              <Row label="Frequency" value={booking.frequency.replace("_", " ")} last />
             </dl>
           </div>
 
@@ -101,123 +144,121 @@ export function BookingDetailPage() {
               Payment Breakdown
             </h3>
             <dl className="divide-y divide-border px-5">
-              <Row label="Base Price" value="€89.00" />
-              <Row label="Window Extra" value="€5.00" />
-              <Row label="Oven Extra" value="€15.00" />
+              <Row label="Base Price" value={formatCurrency(booking.base_price)} />
+              <Row label="Extras" value={formatCurrency(booking.extras_total)} />
+              {booking.promo_discount > 0 && (
+                <Row
+                  label="Promo Discount"
+                  value={`-${formatCurrency(booking.promo_discount)}`}
+                />
+              )}
               <Row
                 label="Total Charged"
-                value="€109.00"
+                value={formatCurrency(booking.total_price)}
                 valueClass="font-bold text-text-primary"
               />
               <Row
                 label="Platform Commission (20%)"
-                value="€21.80"
+                value={formatCurrency(commission)}
                 valueClass="font-medium text-success"
               />
-              <Row label="Cleaner Payout" value="€87.20" />
-              <div className="flex items-center justify-between py-3 text-sm">
-                <span className="text-text-secondary">Payout Status</span>
-                <StatusBadge label="Held (job in progress)" tone="amber" />
-              </div>
-              <Row
-                label="Stripe Payment ID"
-                value="pi_3PqX8A2eZvKYIo2C"
-                valueClass="font-mono text-xs text-text-secondary"
-                last
-              />
+              <Row label="Cleaner Payout" value={formatCurrency(cleanerPayout)} />
+              {payment && (
+                <>
+                  <div className="flex items-center justify-between py-3 text-sm">
+                    <span className="text-text-secondary">Payment Status</span>
+                    <StatusBadge
+                      label={payment.status}
+                      tone={payment.status === "held" ? "amber" : "green"}
+                    />
+                  </div>
+                  <Row
+                    label="Payment ID"
+                    value={payment.id}
+                    valueClass="font-mono text-xs text-text-secondary"
+                  />
+                </>
+              )}
+              {refunds.length > 0 && (
+                <Row
+                  label="Refunded"
+                  value={formatCurrency(
+                    refunds.reduce((sum, r) => sum + r.amount, 0),
+                  )}
+                  valueClass="font-medium text-danger"
+                  last
+                />
+              )}
             </dl>
           </div>
 
-          <div className="rounded-xl bg-surface border border-border p-5">
-            <h3 className="mb-4 font-semibold text-text-primary">Timeline</h3>
-            <div className="space-y-4">
-              {TIMELINE.map((t, i) => (
-                <div key={t.label} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={
-                        t.state === "done"
-                          ? "h-2.5 w-2.5 rounded-full bg-success"
-                          : t.state === "active"
-                            ? "h-2.5 w-2.5 rounded-full bg-brand-blue"
-                            : "h-2.5 w-2.5 rounded-full border-2 border-border bg-surface"
-                      }
-                    />
-                    {i < TIMELINE.length - 1 && (
-                      <span className="mt-1 w-px flex-1 bg-border" />
-                    )}
+          {status_logs.length > 0 && (
+            <div className="rounded-xl bg-surface border border-border p-5">
+              <h3 className="mb-4 font-semibold text-text-primary">Timeline</h3>
+              <div className="space-y-4">
+                {status_logs.map((log, i) => (
+                  <div key={log.id} className="flex gap-3">
+                    <div className="flex flex-col items-center">
+                      <span className="h-2.5 w-2.5 rounded-full bg-success" />
+                      {i < status_logs.length - 1 && (
+                        <span className="mt-1 w-px flex-1 bg-border" />
+                      )}
+                    </div>
+                    <div className="pb-1">
+                      <p className="text-sm font-medium text-text-primary">
+                        {log.from_status} → {log.to_status}
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        {formatDateTime(log.created_at)} · {log.actor}
+                        {log.reason ? ` · ${log.reason}` : ""}
+                      </p>
+                    </div>
                   </div>
-                  <div className="pb-1">
-                    <p
-                      className={
-                        t.state === "pending"
-                          ? "text-sm font-medium text-text-muted"
-                          : "text-sm font-medium text-text-primary"
-                      }
-                    >
-                      {t.label}
-                    </p>
-                    {t.meta && (
-                      <p className="text-xs text-text-muted">{t.meta}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* ── Right column — two-tone cards ── */}
+        {/* Right column */}
         <div className="space-y-5">
-          {/* Customer card */}
           <div className="overflow-hidden rounded-xl border border-border">
-            {/* Coloured header */}
             <div className="bg-brand-blue p-5 text-white">
-              <div className="flex items-center gap-3">
-                {/* <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-xl">
-                  🙂
-                </span> */}
-                <div>
-                  <p className="font-semibold leading-tight">Sarah Mueller</p>
-                  <p className="text-xs text-white/60">sarah@email.com</p>
-                </div>
-              </div>
+              <p className="font-semibold leading-tight">{client.full_name}</p>
+              <p className="text-xs text-white/60">{client.email}</p>
               <div className="mt-3 flex items-center gap-2">
                 <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
                   Customer
                 </span>
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
-                  8 bookings
-                </span>
+                {!client.is_active && (
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
+                    Inactive
+                  </span>
+                )}
               </div>
             </div>
-            {/* White body */}
             <div className="bg-surface p-5">
               <dl className="divide-y divide-border text-sm">
                 <div className="flex items-center justify-between py-3">
                   <span className="text-text-secondary">Phone</span>
                   <span className="font-medium text-text-primary">
-                    +49 821 123456
+                    {client.phone || "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-3">
-                  <span className="text-text-secondary">Member Since</span>
+                  <span className="text-text-secondary">Email Verified</span>
                   <span className="font-medium text-text-primary">
-                    Jan 2025
+                    {client.email_verified ? "Yes" : "No"}
                   </span>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <span className="text-text-secondary">Total Spent</span>
-                  <span className="font-medium text-text-primary">€720</span>
                 </div>
               </dl>
               <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  className="flex-1 rounded-lg border border-border py-2 text-sm font-semibold text-text-primary hover:bg-surface-muted"
+                <Link
+                  to={`/customers/${client.id}`}
+                  className="flex-1 rounded-lg border border-border py-2 text-center text-sm font-semibold text-text-primary hover:bg-surface-muted"
                 >
                   View Profile
-                </button>
+                </Link>
                 <button
                   type="button"
                   className="flex-1 rounded-lg bg-brand-blue py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
@@ -228,60 +269,50 @@ export function BookingDetailPage() {
             </div>
           </div>
 
-          {/* Cleaner card */}
           <div className="overflow-hidden rounded-xl border border-border">
-            {/* Coloured header */}
             <div className="bg-brand-green p-5 text-white">
-              <div className="flex items-center gap-3">
-                {/* <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-xl">
-                  🧹
-                </span> */}
-                <div>
-                  <p className="font-semibold leading-tight">Maria S.</p>
-                  <p className="text-xs text-white/60">maria@cleannow.de</p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
-                  ★ 4.9
-                </span>
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
-                  127 jobs
-                </span>
-              </div>
+              <p className="font-semibold leading-tight">
+                {cleaner?.full_name ?? "Unassigned"}
+              </p>
+              <p className="text-xs text-white/60">{cleaner?.email ?? "—"}</p>
             </div>
-            {/* White body */}
             <div className="bg-surface p-5">
-              <dl className="divide-y divide-border text-sm">
-                <div className="flex items-center justify-between py-3">
-                  <span className="text-text-secondary">Commission Rate</span>
-                  <span className="font-medium text-text-primary">20%</span>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <span className="text-text-secondary">Insurance</span>
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-success">
-                    Valid
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <span className="text-text-secondary">Payout (this job)</span>
-                  <span className="font-medium text-text-primary">€87.20</span>
-                </div>
-              </dl>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  className="flex-1 rounded-lg border border-border py-2 text-sm font-semibold text-text-primary hover:bg-surface-muted"
-                >
-                  View Profile
-                </button>
-                <button
-                  type="button"
-                  className="flex-1 rounded-lg bg-brand-blue py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
-                >
-                  Message
-                </button>
-              </div>
+              {cleaner ? (
+                <>
+                  <dl className="divide-y divide-border text-sm">
+                    <div className="flex items-center justify-between py-3">
+                      <span className="text-text-secondary">Phone</span>
+                      <span className="font-medium text-text-primary">
+                        {cleaner.phone || "—"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-3">
+                      <span className="text-text-secondary">Payout (this job)</span>
+                      <span className="font-medium text-text-primary">
+                        {formatCurrency(cleanerPayout)}
+                      </span>
+                    </div>
+                  </dl>
+                  <div className="mt-4 flex gap-2">
+                    <Link
+                      to={`/cleaners/${cleaner.id}`}
+                      className="flex-1 rounded-lg border border-border py-2 text-center text-sm font-semibold text-text-primary hover:bg-surface-muted"
+                    >
+                      View Profile
+                    </Link>
+                    <button
+                      type="button"
+                      className="flex-1 rounded-lg bg-brand-blue py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+                    >
+                      Message
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-text-muted">
+                  No cleaner assigned yet — booking is still matching.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -302,13 +333,9 @@ function Row({
   last?: boolean;
 }) {
   return (
-    <div
-      className={`flex items-center justify-between py-3 text-sm ${last ? "" : ""}`}
-    >
+    <div className={`flex items-center justify-between py-3 text-sm ${last ? "" : ""}`}>
       <span className="text-text-secondary">{label}</span>
-      <span className={valueClass ?? "font-medium text-text-primary"}>
-        {value}
-      </span>
+      <span className={valueClass ?? "font-medium text-text-primary"}>{value}</span>
     </div>
   );
 }

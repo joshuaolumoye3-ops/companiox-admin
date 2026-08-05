@@ -1,223 +1,233 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { Search, Download } from "lucide-react";
+import { Search, Download, Loader2 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import {
   ResponsiveTable,
   type ResponsiveTableColumn,
 } from "@/components/ui/ResponsiveTable";
+import { useCleanersList } from "./useCleanersList";
+import type { AdminCleaner } from "./cleanersApi";
 
-const SUMMARY = [
-  { label: "TOTAL", value: "87" },
-  { label: "ACTIVE", value: "74", valueTone: "text-success" },
-  { label: "PENDING APPROVAL", value: "3", valueTone: "text-warning" },
-  { label: "AVG RATING", value: "4.7 ★" },
-  { label: "SUSPENDED", value: "2", valueTone: "text-danger" },
-];
+const FILTERS = [
+  "All",
+  "Approved",
+  "Draft",
+  "Under Review",
+  "Suspended",
+  "Rejected",
+] as const;
 
-const FILTERS = ["All", "Active", "Suspended"] as const;
-
-type Cleaner = {
-  slug: string;
-  name: string;
-  email: string;
-  services: string;
-  rating: string;
-  jobs: string;
-  earnings: string;
-  insurance: string;
-  insuranceTone: StatusTone;
-  status: string;
-  statusTone: StatusTone;
-  action: "view" | "verify" | "review";
-  pending?: boolean;
+const STATUS_TONE: Record<string, StatusTone> = {
+  approved: "green",
+  draft: "gray",
+  under_review: "amber",
+  suspended: "red",
+  rejected: "red",
+  "": "gray",
 };
 
-const CLEANERS: Cleaner[] = [
-  {
-    slug: "maria-s",
-    name: "Maria S.",
-    email: "maria@clean.de",
-    services: "Apt, Office, Win",
-    rating: "★ 4.9",
-    jobs: "127",
-    earnings: "€1,240",
-    insurance: "Valid",
-    insuranceTone: "green",
-    status: "Active",
-    statusTone: "green",
-    action: "view",
-  },
-  {
-    slug: "klaus-w",
-    name: "Klaus W.",
-    email: "klaus@clean.de",
-    services: "Office, Carpet",
-    rating: "★ 4.7",
-    jobs: "89",
-    earnings: "€860",
-    insurance: "Valid",
-    insuranceTone: "green",
-    status: "Active",
-    statusTone: "green",
-    action: "view",
-  },
-  {
-    slug: "eva-b",
-    name: "Eva B.",
-    email: "eva@clean.de",
-    services: "Apt, End-of-Ten",
-    rating: "★ 4.8",
-    jobs: "64",
-    earnings: "€720",
-    insurance: "Expiring",
-    insuranceTone: "amber",
-    status: "Active",
-    statusTone: "green",
-    action: "view",
-  },
-  {
-    slug: "dieter-m",
-    name: "Dieter M.",
-    email: "dieter@email.de",
-    services: "Apt, Windows",
-    rating: "★ —",
-    jobs: "0",
-    earnings: "—",
-    insurance: "Pending",
-    insuranceTone: "amber",
-    status: "Pending Approval",
-    statusTone: "amber",
-    action: "verify",
-    pending: true,
-  },
-  {
-    slug: "ingrid-k",
-    name: "Ingrid K.",
-    email: "ingrid@email.de",
-    services: "Office, Laundry",
-    rating: "★ —",
-    jobs: "0",
-    earnings: "—",
-    insurance: "Pending",
-    insuranceTone: "amber",
-    status: "Pending Approval",
-    statusTone: "amber",
-    action: "verify",
-    pending: true,
-  },
-  {
-    slug: "hans-p",
-    name: "Hans P.",
-    email: "hans@clean.de",
-    services: "Windows, Apt",
-    rating: "★ 4.3",
-    jobs: "42",
-    earnings: "€360",
-    insurance: "Valid",
-    insuranceTone: "green",
-    status: "Suspended",
-    statusTone: "red",
-    action: "review",
-  },
-];
+function statusLabel(status: string) {
+  if (!status) return "Unset";
+  return status
+    .split("_")
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function formatDate(dateStr: string) {
+  if (dateStr.startsWith("0001-01-01")) return "—";
+  return new Date(dateStr).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export function CleanersPage() {
-  const [activeFilter, setActiveFilter] =
-    useState<(typeof FILTERS)[number]>("All");
+  const {
+    cleaners,
+    total,
+    totalPages,
+    page,
+    setPage,
+    statusFilter,
+    setStatusFilter,
+    search,
+    setSearch,
+    isLoading,
+    error,
+  } = useCleanersList();
+
+  // Derived from the current page only — the API doesn't expose global
+  // status breakdown, so these reflect what's loaded, not the full dataset.
+  const summary = useMemo(() => {
+    const pendingCount = cleaners.filter(
+      (c) => c.status === "draft" || c.status === "under_review",
+    ).length;
+    const approvedCount = cleaners.filter((c) => c.status === "approved").length;
+    const suspendedCount = cleaners.filter((c) => c.status === "suspended").length;
+    const ratedCleaners = cleaners.filter((c) => c.average_rating > 0);
+    const avgRating =
+      ratedCleaners.length > 0
+        ? (
+            ratedCleaners.reduce((sum, c) => sum + c.average_rating, 0) /
+            ratedCleaners.length
+          ).toFixed(1)
+        : "—";
+
+    return [
+      { label: "TOTAL", value: String(total) },
+      {
+        label: "APPROVED (PAGE)",
+        value: String(approvedCount),
+        valueTone: "text-success",
+      },
+      {
+        label: "PENDING APPROVAL (PAGE)",
+        value: String(pendingCount),
+        valueTone: "text-warning",
+      },
+      { label: "AVG RATING (PAGE)", value: avgRating === "—" ? avgRating : `${avgRating} ★` },
+      {
+        label: "SUSPENDED (PAGE)",
+        value: String(suspendedCount),
+        valueTone: "text-danger",
+      },
+    ];
+  }, [cleaners, total]);
+
+  const pendingOnPage = cleaners.filter(
+    (c) => c.status === "draft" || c.status === "under_review",
+  ).length;
 
   const handleExportCSV = () => {
-    // Generate CSV data from CLEANERS
     const headers = [
       "Name",
       "Email",
-      "Services",
-      "Rating",
-      "Jobs",
-      "Earnings",
-      "Insurance",
+      "Phone",
       "Status",
+      "Rating",
+      "Completed Jobs",
+      "Commission Rate",
+      "Joined",
     ];
-    const rows = CLEANERS.map((c) => [
-      c.name,
+    const rows = cleaners.map((c) => [
+      c.full_name,
       c.email,
-      c.services,
-      c.rating,
-      c.jobs,
-      c.earnings,
-      c.insurance,
+      c.phone_number,
       c.status,
+      c.average_rating,
+      c.completed_jobs,
+      c.commission_rate,
+      c.created_at,
     ]);
-
     const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "cleaners.csv";
+    a.download = `cleaners-${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
   };
 
-  const columns: ResponsiveTableColumn<Cleaner>[] = [
-    { key: "name", label: "Cleaner", render: (c) => c.name },
+  const columns: ResponsiveTableColumn<AdminCleaner>[] = [
+    {
+      key: "full_name",
+      label: "Cleaner",
+      render: (c) => (
+        <Link
+          to={`/cleaners/${c.id}`}
+          className="font-medium text-brand-blue hover:underline"
+        >
+          {c.full_name}
+        </Link>
+      ),
+    },
     {
       key: "email",
       label: "Email",
       hideOnMobile: true,
-      render: (c) => c.email,
+      render: (c) => <span className="text-text-secondary">{c.email}</span>,
     },
     {
-      key: "services",
-      label: "Services",
+      key: "phone_number",
+      label: "Phone",
       hideOnMobile: true,
-      render: (c) => c.services,
+      render: (c) => (
+        <span className="text-text-secondary">{c.phone_number || "—"}</span>
+      ),
     },
     {
-      key: "rating",
+      key: "average_rating",
       label: "Rating",
       hideOnMobile: true,
       render: (c) => (
-        <span className="font-medium text-amber-500">{c.rating}</span>
+        <span className="font-medium text-amber-500">
+          {c.average_rating > 0 ? `★ ${c.average_rating.toFixed(1)}` : "★ —"}
+        </span>
       ),
     },
-    { key: "jobs", label: "Jobs", hideOnMobile: true, render: (c) => c.jobs },
-    { key: "earnings", label: "Earnings (MTD)", render: (c) => c.earnings },
     {
-      key: "insurance",
-      label: "Insurance",
-      render: (c) => <StatusBadge label={c.insurance} tone={c.insuranceTone} />,
+      key: "completed_jobs",
+      label: "Jobs",
+      hideOnMobile: true,
+      render: (c) => <span className="text-text-secondary">{c.completed_jobs}</span>,
+    },
+    {
+      key: "commission_rate",
+      label: "Commission",
+      hideOnMobile: true,
+      render: (c) => (
+        <span className="text-text-secondary">
+          {Math.round(c.commission_rate * 100)}%
+        </span>
+      ),
+    },
+    {
+      key: "created_at",
+      label: "Joined",
+      hideOnMobile: true,
+      render: (c) => (
+        <span className="text-text-secondary">{formatDate(c.created_at)}</span>
+      ),
     },
     {
       key: "status",
       label: "Status",
-      render: (c) => <StatusBadge label={c.status} tone={c.statusTone} />,
+      render: (c) => (
+        <StatusBadge
+          label={statusLabel(c.status)}
+          tone={STATUS_TONE[c.status] ?? "gray"}
+        />
+      ),
     },
     {
       key: "action",
       label: "Actions",
       render: (c) =>
-        c.action === "view" ? (
+        c.status === "draft" || c.status === "under_review" ? (
           <Link
-            to={`/cleaners/${c.slug}`}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-          >
-            View
-          </Link>
-        ) : c.action === "verify" ? (
-          <Link
-            to={`/cleaners/${c.slug}/verify`}
+            to={`/cleaners/${c.id}/verify`}
             className="rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-warning hover:bg-amber-200"
+          >
+            Review
+          </Link>
+        ) : c.status === "suspended" ? (
+          <Link
+            to={`/cleaners/${c.id}/actions`}
+            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
           >
             Review
           </Link>
         ) : (
           <Link
-            to={`/cleaners/${c.slug}/actions`}
-            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90"
+            to={`/cleaners/${c.id}`}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
           >
-            Review
+            View
           </Link>
         ),
     },
@@ -229,11 +239,13 @@ export function CleanersPage() {
         <div>
           <h2 className="text-xl font-bold text-text-primary">All Cleaners</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            87 registered cleaning professionals
+            {isLoading ? "Loading..." : `${total} registered cleaning professionals`}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <StatusBadge label="3 Pending Approval" tone="amber" />
+          {pendingOnPage > 0 && (
+            <StatusBadge label={`${pendingOnPage} Pending Approval`} tone="amber" />
+          )}
           <button
             type="button"
             onClick={handleExportCSV}
@@ -246,7 +258,7 @@ export function CleanersPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {SUMMARY.map((s) => (
+        {summary.map((s) => (
           <div
             key={s.label}
             className="rounded-xl bg-surface border border-border p-5"
@@ -279,20 +291,25 @@ export function CleanersPage() {
             />
             <input
               type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search cleaner name, email"
               className="w-full rounded-lg border border-border bg-surface px-9 py-2 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {FILTERS.map((f) => (
               <button
                 key={f}
                 type="button"
-                onClick={() => setActiveFilter(f)}
+                onClick={() => {
+                  setStatusFilter(f);
+                  setPage(1);
+                }}
                 className={clsx(
                   "rounded-2xl px-3 py-2 text-sm font-medium transition-colors",
-                  activeFilter === f
+                  statusFilter === f
                     ? "bg-brand-blue text-white"
                     : "border border-border bg-surface text-text-secondary hover:bg-surface-muted",
                 )}
@@ -300,52 +317,70 @@ export function CleanersPage() {
                 {f}
               </button>
             ))}
-            <span className="rounded-2xl bg-amber-100 border border-amber-200 px-3 py-2 text-sm font-medium text-warning">
-              Pending (3)
-            </span>
           </div>
-
-          <select className="ml-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
-            <option>Sort: Rating</option>
-            <option>Sort: Jobs</option>
-            <option>Sort: Earnings</option>
-            <option>Sort: Name A–Z</option>
-          </select>
         </div>
 
-        <ResponsiveTable
-          columns={columns}
-          data={CLEANERS}
-          keyExtractor={(c) => c.slug}
-        />
+        <div className="px-4 md:px-5 pb-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 size={24} className="animate-spin text-brand-blue" />
+            </div>
+          ) : error ? (
+            <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+              {error}
+            </div>
+          ) : (
+            <ResponsiveTable
+              columns={columns}
+              data={cleaners}
+              keyExtractor={(c) => c.id}
+              emptyMessage="No cleaners match this filter."
+            />
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
-          <p className="text-sm text-text-secondary">
-            Showing 1–6 of 87 cleaners
-          </p>
-          <div className="flex items-center gap-1">
-            {[1, 2, 3].map((p) => (
+        {totalPages > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5 pt-4 border-t border-border">
+            <p className="text-sm text-text-secondary">
+              Page {page} of {totalPages} · {total} cleaners
+            </p>
+            <div className="flex items-center gap-1 overflow-x-auto">
               <button
-                key={p}
                 type="button"
-                className={clsx(
-                  "h-8 w-8 rounded-lg border border-bordertext-sm font-medium",
-                  p === 1
-                    ? "bg-brand-blue text-white"
-                    : "text-text-secondary hover:bg-surface-muted",
-                )}
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted flex-shrink-0 disabled:opacity-40"
               >
-                {p}
+                ‹
               </button>
-            ))}
-            <button
-              type="button"
-              className="h-8 w-8 rounded-lg border border-bordertext-sm font-medium text-text-secondary hover:bg-surface-muted"
-            >
-              ›
-            </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .slice(Math.max(0, page - 3), page + 2)
+                .map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={clsx(
+                      "h-8 w-8 rounded-lg border border-border text-sm font-medium flex-shrink-0",
+                      p === page
+                        ? "bg-brand-blue text-white"
+                        : "text-text-secondary hover:bg-surface-muted",
+                    )}
+                  >
+                    {p}
+                  </button>
+                ))}
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="h-8 w-8 rounded-lg border border-border text-sm font-medium text-text-secondary hover:bg-surface-muted flex-shrink-0 disabled:opacity-40"
+              >
+                ›
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

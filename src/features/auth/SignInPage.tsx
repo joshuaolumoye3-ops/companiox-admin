@@ -1,32 +1,53 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, Loader2 } from "lucide-react";
 import clsx from "clsx";
 import { useAuthStore } from "@/store/authStore";
+import { loginRequest, mapUserToAdmin } from "./authApi";
 
 export function SignInPage() {
   const navigate = useNavigate();
   const login = useAuthStore((s) => s.login);
 
-  const [email, setEmail] = useState("admin@cleannow.de");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [keepSignedIn, setKeepSignedIn] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    // TEMP: stand-in for the real sign-in flow until the API is wired up.
-    login({ id: "1", name: "Admin", email, role: "super_admin" }, "temp-token");
-    navigate("/dashboard");
+    setError(null);
+
+    if (!email || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { access_token, refresh_token, user } = await loginRequest(
+        email,
+        password,
+      );
+      login(mapUserToAdmin(user), access_token, refresh_token);
+      navigate("/dashboard");
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ??
+        "Unable to sign in. Please check your credentials and try again.";
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-brand-navy px-4">
-      {/* decorative background circles */}
       <div className="pointer-events-none absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full bg-white/5" />
       <div className="pointer-events-none absolute -bottom-32 -left-24 w-[360px] h-[360px] rounded-full bg-white/5" />
 
       <div className="relative w-full max-w-md bg-surface rounded-3xl shadow-xl p-10">
-        {/* logo */}
         <div className="flex items-center gap-3 mb-8">
           <div className="w-12 h-12 rounded-xl bg-brand-blue flex items-center justify-center text-white font-bold text-lg shrink-0">
             C
@@ -42,6 +63,12 @@ export function SignInPage() {
           Sign in to your admin account
         </p>
 
+        {error && (
+          <div className="mt-4 rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label
@@ -55,7 +82,8 @@ export function SignInPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
+              disabled={isSubmitting}
+              className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20 disabled:opacity-60"
             />
           </div>
 
@@ -72,7 +100,8 @@ export function SignInPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••"
-              className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+              disabled={isSubmitting}
+              className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 disabled:opacity-60"
             />
           </div>
 
@@ -107,9 +136,11 @@ export function SignInPage() {
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-brand-blue py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-dark"
+            disabled={isSubmitting}
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand-blue py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-dark disabled:opacity-70"
           >
-            Sign In to Admin Panel
+            {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+            {isSubmitting ? "Signing in..." : "Sign In to Admin Panel"}
           </button>
         </form>
 

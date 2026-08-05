@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
+import {
+  useCommissionSettings,
+  useUpdateCommissionSettings,
+} from "./useCommissionSettings";
+import { useUpdatePlatformSettings } from "./useSettings";
 
 function SettingsTabs() {
   return (
@@ -71,12 +76,174 @@ export function CommissionSettingsPage() {
   const [loyalRate, setLoyalRate] = useState("15");
   const [topRate, setTopRate] = useState("10");
 
+  const [standardCommissionRate, setStandardCommissionRate] = useState("0.20");
+  const [loyalCommissionRate, setLoyalCommissionRate] = useState("0.15");
+  const [topCommissionRate, setTopCommissionRate] = useState("0.10");
+
   const [loyalMinJobs, setLoyalMinJobs] = useState("50");
   const [topMinJobs, setTopMinJobs] = useState("100");
   const [topMinRating, setTopMinRating] = useState("4.8");
 
   const [autoUpgrade, setAutoUpgrade] = useState(true);
   const [notifyOnTierChange, setNotifyOnTierChange] = useState(true);
+  const [feedback, setFeedback] = useState<{
+    tone: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const { data, isLoading, isError, error, refetch } = useCommissionSettings();
+  const updateCommission = useUpdateCommissionSettings();
+  const updatePlatformSettings = useUpdatePlatformSettings();
+
+  useEffect(() => {
+    if (data?.current_default?.rate != null) {
+      const value = Number(data.current_default.rate * 100);
+      setStandardRate(Number.isFinite(value) ? value.toFixed(2) : "20");
+    }
+
+    if (data?.tier_settings) {
+      setLoyalMinJobs(
+        data.tier_settings.loyal_provider_min_jobs?.toString() ?? "50",
+      );
+      setTopMinJobs(data.tier_settings.top_provider_min_jobs?.toString() ?? "100");
+      setTopMinRating(
+        data.tier_settings.top_provider_min_rating?.toString() ?? "4.8",
+      );
+      setAutoUpgrade(data.tier_settings.auto_upgrade_cleaners ?? true);
+      setNotifyOnTierChange(
+        data.tier_settings.notify_cleaner_tier_change ?? true,
+      );
+      setStandardCommissionRate(
+        (data.tier_settings.standard_commission_rate ?? 0.2).toString(),
+      );
+      setLoyalCommissionRate(
+        (data.tier_settings.loyal_provider_commission_rate ?? 0.15).toString(),
+      );
+      setTopCommissionRate(
+        (data.tier_settings.top_provider_commission_rate ?? 0.1).toString(),
+      );
+    }
+  }, [data?.current_default?.rate, data?.tier_settings]);
+
+  useEffect(() => {
+    if (isError) {
+      setFeedback({
+        tone: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unable to load current commission settings.",
+      });
+    }
+  }, [error, isError]);
+
+  const handleSave = async () => {
+    const parsedValue = Number(standardRate);
+    const parsedLoyalMinJobs = Number(loyalMinJobs);
+    const parsedTopMinJobs = Number(topMinJobs);
+    const parsedTopMinRating = Number(topMinRating);
+    const parsedStandardCommissionRate = Number(standardCommissionRate);
+    const parsedLoyalCommissionRate = Number(loyalCommissionRate);
+    const parsedTopCommissionRate = Number(topCommissionRate);
+
+    if (!Number.isFinite(parsedValue) || parsedValue < 0 || parsedValue >= 100) {
+      setFeedback({
+        tone: "error",
+        message: "Please enter a rate between 0 and 99.99%.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedStandardCommissionRate) || parsedStandardCommissionRate < 0 || parsedStandardCommissionRate > 1) {
+      setFeedback({
+        tone: "error",
+        message: "Standard commission rate must be between 0 and 1.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedLoyalCommissionRate) || parsedLoyalCommissionRate < 0 || parsedLoyalCommissionRate > 1) {
+      setFeedback({
+        tone: "error",
+        message: "Loyal provider commission rate must be between 0 and 1.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedTopCommissionRate) || parsedTopCommissionRate < 0 || parsedTopCommissionRate > 1) {
+      setFeedback({
+        tone: "error",
+        message: "Top provider commission rate must be between 0 and 1.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedLoyalMinJobs) || parsedLoyalMinJobs < 0) {
+      setFeedback({
+        tone: "error",
+        message: "Please enter a valid loyal provider minimum job count.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedTopMinJobs) || parsedTopMinJobs < 0) {
+      setFeedback({
+        tone: "error",
+        message: "Please enter a valid top provider minimum job count.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(parsedTopMinRating) || parsedTopMinRating < 0) {
+      setFeedback({
+        tone: "error",
+        message: "Please enter a valid top provider minimum rating.",
+      });
+      return;
+    }
+
+    try {
+      await Promise.all([
+        updateCommission.mutateAsync({
+          rate: parsedValue / 100,
+          tierName: "standard",
+          loyalProviderMinJobs: parsedLoyalMinJobs,
+          topProviderMinJobs: parsedTopMinJobs,
+          topProviderMinRating: parsedTopMinRating,
+          autoUpgradeCleaners: autoUpgrade,
+          notifyCleanerTierChange: notifyOnTierChange,
+          standardCommissionRate: parsedStandardCommissionRate,
+          loyalProviderCommissionRate: parsedLoyalCommissionRate,
+          topProviderCommissionRate: parsedTopCommissionRate,
+        }),
+        updatePlatformSettings.mutateAsync({
+          loyal_provider_min_jobs: parsedLoyalMinJobs,
+          top_provider_min_jobs: parsedTopMinJobs,
+          top_provider_min_rating: parsedTopMinRating,
+          auto_upgrade_cleaners: autoUpgrade,
+          notify_cleaner_tier_change: notifyOnTierChange,
+          standard_commission_rate: parsedStandardCommissionRate,
+          loyal_provider_commission_rate: parsedLoyalCommissionRate,
+          top_provider_commission_rate: parsedTopCommissionRate,
+        }),
+      ]);
+
+      await refetch();
+
+      setFeedback({
+        tone: "success",
+        message: "Commission defaults and tier rules updated successfully.",
+      });
+    } catch (err) {
+      setFeedback({
+        tone: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Unable to save the commission settings right now.",
+      });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -105,6 +272,31 @@ export function CommissionSettingsPage() {
           </p>
         </div>
       </div>
+
+      {feedback ? (
+        <div
+          className={clsx(
+            "flex items-start gap-3 rounded-lg border p-4 text-sm",
+            feedback.tone === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-red-200 bg-red-50 text-red-700",
+          )}
+        >
+          {feedback.tone === "success" ? (
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+          ) : (
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          )}
+          <p>{feedback.message}</p>
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm text-text-secondary">
+          <LoaderCircle size={16} className="animate-spin" />
+          <span>Loading current commission settings…</span>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-t-4 border-brand-blue bg-surface p-5">
@@ -140,10 +332,25 @@ export function CommissionSettingsPage() {
               Rate (%)
             </label>
             <input
-              type="text"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
               value={standardRate}
               onChange={(e) => setStandardRate(e.target.value)}
               className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
+            />
+            <label className="mb-1.5 mt-3 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              Commission Rate (decimal 0-1)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              value={standardCommissionRate}
+              onChange={(e) => setStandardCommissionRate(e.target.value)}
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
         </div>
@@ -186,6 +393,18 @@ export function CommissionSettingsPage() {
               onChange={(e) => setLoyalRate(e.target.value)}
               className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
+            <label className="mb-1.5 mt-3 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              Commission Rate (decimal 0-1)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              value={loyalCommissionRate}
+              onChange={(e) => setLoyalCommissionRate(e.target.value)}
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+            />
           </div>
         </div>
 
@@ -226,6 +445,18 @@ export function CommissionSettingsPage() {
               value={topRate}
               onChange={(e) => setTopRate(e.target.value)}
               className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+            />
+            <label className="mb-1.5 mt-3 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              Commission Rate (decimal 0-1)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              value={topCommissionRate}
+              onChange={(e) => setTopCommissionRate(e.target.value)}
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
             />
           </div>
         </div>
@@ -291,9 +522,18 @@ export function CommissionSettingsPage() {
       <div className="flex justify-end">
         <button
           type="button"
-          className="rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark"
+          onClick={handleSave}
+          disabled={updateCommission.isPending || updatePlatformSettings.isPending}
+          className="flex items-center gap-2 rounded-lg bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Save Changes
+          {updateCommission.isPending || updatePlatformSettings.isPending ? (
+            <>
+              <LoaderCircle size={16} className="animate-spin" />
+              Saving…
+            </>
+          ) : (
+            "Save Changes"
+          )}
         </button>
       </div>
     </div>

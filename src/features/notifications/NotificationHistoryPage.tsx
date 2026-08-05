@@ -4,82 +4,36 @@ import {
   ResponsiveTable,
   type ResponsiveTableColumn,
 } from "@/components/ui/ResponsiveTable";
+import { useNotificationHistory } from "./useNotifications";
+import type { NotificationBroadcastHistoryItem } from "@/features/services/types";
 
-type Notification = {
-  date: string;
-  time: string;
-  title: string;
-  type: string;
-  typeTone: StatusTone;
-  audience: string;
-  sentTo: string;
-  openRate: string;
-  openRateTone: "good" | "muted";
-  sentBy: string;
+const SEGMENT_LABELS: Record<string, string> = {
+  all_clients: "All Customers",
+  all_cleaners: "All Cleaners",
+  all_users: "Everyone",
+  specific_user: "Specific User",
 };
 
-const NOTIFICATIONS: Notification[] = [
-  {
-    date: "05 Jun",
-    time: "10:00",
-    title: "Summer Promo — 15% Off This Weekend!",
-    type: "Promo",
-    typeTone: "purple",
-    audience: "All Customers",
-    sentTo: "3,412",
-    openRate: "34.2%",
-    openRateTone: "good",
-    sentBy: "Super Admin",
-  },
-  {
-    date: "04 Jun",
-    time: "09:00",
-    title: "New Express Jobs Available Near You",
-    type: "Jobs",
-    typeTone: "amber",
-    audience: "All Cleaners",
-    sentTo: "87",
-    openRate: "61.8%",
-    openRateTone: "good",
-    sentBy: "Super Admin",
-  },
-  {
-    date: "03 Jun",
-    time: "14:00",
-    title: "Scheduled Maintenance — 2am–4am",
-    type: "System",
-    typeTone: "gray",
-    audience: "Everyone",
-    sentTo: "3,499",
-    openRate: "18.4%",
-    openRateTone: "muted",
-    sentBy: "Super Admin",
-  },
-  {
-    date: "01 Jun",
-    time: "12:00",
-    title: "Try Our New Recurring Bookings Feature",
-    type: "Feature",
-    typeTone: "blue",
-    audience: "Active Customers",
-    sentTo: "1,890",
-    openRate: "42.1%",
-    openRateTone: "good",
-    sentBy: "Super Admin",
-  },
-  {
-    date: "28 May",
-    time: "09:00",
-    title: "Your Weekly Payout Has Been Sent",
-    type: "Payment",
-    typeTone: "green",
-    audience: "All Cleaners",
-    sentTo: "74",
-    openRate: "78.4%",
-    openRateTone: "good",
-    sentBy: "System (Auto)",
-  },
-];
+const SEGMENT_TONE: Record<string, StatusTone> = {
+  all_clients: "purple",
+  all_cleaners: "amber",
+  all_users: "gray",
+  specific_user: "blue",
+};
+
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+  });
+  const time = d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return { date, time };
+}
 
 function NotificationTabs() {
   return (
@@ -101,16 +55,24 @@ function NotificationTabs() {
 }
 
 export function NotificationHistoryPage() {
-  const columns: ResponsiveTableColumn<Notification>[] = [
+  const { data, isLoading, isError, error, refetch } =
+    useNotificationHistory({ page: 1, limit: 50 });
+
+  const items = data?.items ?? [];
+
+  const columns: ResponsiveTableColumn<NotificationBroadcastHistoryItem>[] = [
     {
       key: "date",
       label: "Date Sent",
-      render: (n) => (
-        <div>
-          <div>{n.date}</div>
-          <div className="text-xs text-text-muted">{n.time}</div>
-        </div>
-      ),
+      render: (n) => {
+        const { date, time } = formatDate(n.sent_at);
+        return (
+          <div>
+            <div>{date}</div>
+            <div className="text-xs text-text-muted">{time}</div>
+          </div>
+        );
+      },
     },
     {
       key: "title",
@@ -120,49 +82,25 @@ export function NotificationHistoryPage() {
       ),
     },
     {
-      key: "type",
-      label: "Type",
-      render: (n) => <StatusBadge label={n.type} tone={n.typeTone} />,
-    },
-    {
-      key: "audience",
+      key: "segment",
       label: "Audience",
-      hideOnMobile: true,
-      render: (n) => n.audience,
-    },
-    { key: "sentTo", label: "Sent To", render: (n) => n.sentTo },
-    {
-      key: "openRate",
-      label: "Open Rate",
       render: (n) => (
-        <span
-          className={
-            n.openRateTone === "good"
-              ? "font-semibold text-success"
-              : "font-semibold text-text-muted"
-          }
-        >
-          {n.openRate}
-        </span>
+        <StatusBadge
+          label={SEGMENT_LABELS[n.segment] ?? n.segment}
+          tone={SEGMENT_TONE[n.segment] ?? "gray"}
+        />
       ),
     },
     {
-      key: "sentBy",
+      key: "recipient_count",
+      label: "Sent To",
+      render: (n) => n.recipient_count.toLocaleString(),
+    },
+    {
+      key: "sent_by_admin_name",
       label: "Sent By",
       hideOnMobile: true,
-      render: (n) => n.sentBy,
-    },
-    {
-      key: "actions",
-      label: "",
-      render: () => (
-        <button
-          type="button"
-          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
-        >
-          View
-        </button>
-      ),
+      render: (n) => n.sent_by_admin_name,
     },
   ];
 
@@ -181,11 +119,41 @@ export function NotificationHistoryPage() {
       </div>
 
       <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
-        <ResponsiveTable
-          columns={columns}
-          data={NOTIFICATIONS}
-          keyExtractor={(n) => n.title}
-        />
+        {isLoading && (
+          <div className="py-10 text-center text-sm text-text-secondary">
+            Loading notification history…
+          </div>
+        )}
+
+        {isError && (
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <p className="text-sm text-danger">
+              Failed to load notification history
+              {error instanceof Error ? `: ${error.message}` : "."}
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !isError && items.length === 0 && (
+          <div className="py-10 text-center text-sm text-text-secondary">
+            No notifications have been sent yet.
+          </div>
+        )}
+
+        {!isLoading && !isError && items.length > 0 && (
+          <ResponsiveTable
+            columns={columns}
+            data={items}
+            keyExtractor={(n) => n.id}
+          />
+        )}
       </div>
     </div>
   );

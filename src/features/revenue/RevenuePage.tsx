@@ -1,61 +1,19 @@
-import { Download } from "lucide-react";
+import { Loader2, AlertCircle, Download } from "lucide-react";
 import {
   ResponsiveTable,
   type ResponsiveTableColumn,
 } from "@/components/ui/ResponsiveTable";
+import { useRevenueSummary } from "./useRevenueSummary";
+import type { TopEarningCleaner } from "./revenueApi";
 
-const DAILY_REVENUE = [
-  { day: "1", value: 55 },
-  { day: "2", value: 68 },
-  { day: "3", value: 60 },
-  { day: "4", value: 100, peak: true },
-  { day: "5", value: 78 },
-  { day: "6", value: 73 },
-  { day: "7", value: 62 },
+const SERVICE_COLORS = [
+  "bg-brand-blue",
+  "bg-success",
+  "bg-warning",
+  "bg-purple-500",
+  "bg-pink-500",
+  "bg-cyan-500",
 ];
-
-const REVENUE_BY_SERVICE = [
-  { label: "Apartment", percent: 50, color: "bg-brand-blue" },
-  { label: "Office", percent: 25, color: "bg-success" },
-  { label: "End-of-Tenancy", percent: 15, color: "bg-warning" },
-  { label: "Other", percent: 10, color: "bg-purple-500" },
-];
-
-const TOP_CLEANERS = [
-  {
-    rank: 1,
-    name: "Maria S.",
-    jobs: 24,
-    gross: "€2,616",
-    commission: "€523",
-    payout: "€2,093",
-  },
-  {
-    rank: 2,
-    name: "Klaus W.",
-    jobs: 19,
-    gross: "€1,824",
-    commission: "€365",
-    payout: "€1,459",
-  },
-  {
-    rank: 3,
-    name: "Eva B.",
-    jobs: 16,
-    gross: "€1,680",
-    commission: "€336",
-    payout: "€1,344",
-  },
-];
-
-interface TopCleaner {
-  rank: number;
-  name: string;
-  jobs: number;
-  gross: string;
-  commission: string;
-  payout: string;
-}
 
 const RANK_COLORS: Record<number, string> = {
   1: "text-amber-500",
@@ -63,10 +21,25 @@ const RANK_COLORS: Record<number, string> = {
   3: "text-orange-700",
 };
 
+function formatMoney(amountInMinorUnits: number, currency: string) {
+  const symbol = currency === "NGN" ? "₦" : currency === "EUR" ? "€" : `${currency} `;
+  return `${symbol}${(amountInMinorUnits).toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })}`;
+}
+
 export function RevenuePage() {
+  const { summary, isLoading, error } = useRevenueSummary();
+
   const handleExportRevenue = () => {
-    const headers = ["Date", "Daily Revenue"];
-    const rows = DAILY_REVENUE.map((d) => [d.day, d.value.toString()]);
+    if (!summary) return;
+    const headers = ["Service", "Revenue", "Bookings"];
+    const rows = summary.revenue_by_service.map((s) => [
+      s.service_name,
+      (s.revenue / 100).toString(),
+      s.bookings_count.toString(),
+    ]);
 
     const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -78,35 +51,75 @@ export function RevenuePage() {
     window.URL.revokeObjectURL(url);
   };
 
-  const columns: ResponsiveTableColumn<TopCleaner>[] = [
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-20 text-text-secondary">
+        <Loader2 size={18} className="animate-spin" />
+        Loading revenue data...
+      </div>
+    );
+  }
+
+  if (error || !summary) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger">
+        <AlertCircle size={16} className="shrink-0" />
+        {error ?? "Failed to load revenue data."}
+      </div>
+    );
+  }
+
+  const totalServiceRevenue = summary.revenue_by_service.reduce(
+    (sum, s) => sum + s.revenue,
+    0,
+  );
+
+  const commissionPercent =
+    summary.total_revenue_all_time > 0
+      ? Math.round(
+          (summary.total_commission_earned / summary.total_revenue_all_time) * 100,
+        )
+      : 0;
+  const payoutPercent =
+    summary.total_revenue_all_time > 0
+      ? Math.round(
+          (summary.total_paid_to_cleaners / summary.total_revenue_all_time) * 100,
+        )
+      : 0;
+
+  const monthDelta =
+    summary.total_revenue_last_month > 0
+      ? Math.round(
+          ((summary.total_revenue_current_month - summary.total_revenue_last_month) /
+            summary.total_revenue_last_month) *
+            100,
+        )
+      : null;
+
+  const columns: ResponsiveTableColumn<TopEarningCleaner>[] = [
     {
       key: "rank",
       label: "Rank",
-      render: (c) => (
-        <span className={`font-bold ${RANK_COLORS[c.rank]}`}>#{c.rank}</span>
+      render: (_c, i) => (
+        <span className={`font-bold ${RANK_COLORS[i + 1] ?? "text-text-secondary"}`}>
+          #{i + 1}
+        </span>
       ),
     },
     {
-      key: "name",
+      key: "full_name",
       label: "Cleaner",
       render: (c) => (
-        <span className="font-medium text-text-primary">{c.name}</span>
+        <span className="font-medium text-text-primary">{c.full_name}</span>
       ),
     },
     {
-      key: "jobs",
-      label: "Jobs",
-      render: (c) => <span className="text-text-secondary">{c.jobs}</span>,
+      key: "total_earned",
+      label: "Total Earned",
+      render: (c) => formatMoney(c.total_earned, summary.currency),
     },
-    { key: "gross", label: "Gross", render: (c) => c.gross },
-    {
-      key: "commission",
-      label: "Commission (20%)",
-      hideOnMobile: true,
-      render: (c) => c.commission,
-    },
-    { key: "payout", label: "Cleaner Payout", render: (c) => c.payout },
   ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -115,16 +128,10 @@ export function RevenuePage() {
             Revenue Dashboard
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Financial overview — June 2025
+            Financial overview
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <select className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
-            <option>This Month</option>
-            <option>Last Month</option>
-            <option>This Quarter</option>
-            <option>This Year</option>
-          </select>
           <button
             type="button"
             onClick={handleExportRevenue}
@@ -139,101 +146,114 @@ export function RevenuePage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl bg-brand-navy p-5 text-white">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-white/60">
-            Total Revenue MTD
+            Revenue This Month
           </p>
-          <p className="mt-2 text-3xl font-bold">€28,400</p>
-          <p className="mt-2 text-xs text-emerald-300">↑ 8% vs last month</p>
+          <p className="mt-2 text-3xl font-bold">
+            {formatMoney(summary.total_revenue_current_month, summary.currency)}
+          </p>
+          {monthDelta !== null ? (
+            <p
+              className={`mt-2 text-xs ${monthDelta >= 0 ? "text-emerald-300" : "text-red-300"}`}
+            >
+              {monthDelta >= 0 ? "↑" : "↓"} {Math.abs(monthDelta)}% vs last month
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-white/60">No data for last month</p>
+          )}
         </div>
 
         <div className="rounded-xl bg-surface border border-border p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             Commission Earned
           </p>
-          <p className="mt-2 text-3xl font-bold text-success">€5,680</p>
-          <p className="mt-2 text-xs text-text-muted">20% of revenue</p>
+          <p className="mt-2 text-3xl font-bold text-success">
+            {formatMoney(summary.total_commission_earned, summary.currency)}
+          </p>
+          <p className="mt-2 text-xs text-text-muted">
+            {commissionPercent}% of all-time revenue
+          </p>
         </div>
 
         <div className="rounded-xl bg-surface border border-border p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             Cleaner Payouts
           </p>
-          <p className="mt-2 text-3xl font-bold text-text-primary">€22,720</p>
-          <p className="mt-2 text-xs text-text-muted">80% of revenue</p>
+          <p className="mt-2 text-3xl font-bold text-text-primary">
+            {formatMoney(summary.total_paid_to_cleaners, summary.currency)}
+          </p>
+          <p className="mt-2 text-xs text-text-muted">
+            {payoutPercent}% of all-time revenue
+          </p>
         </div>
 
         <div className="rounded-xl bg-surface border border-border p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             Avg Booking Value
           </p>
-          <p className="mt-2 text-3xl font-bold text-text-primary">€91</p>
-          <p className="mt-2 text-xs text-success">↑ €4 vs last mo.</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-        <div className="rounded-xl bg-surface border border-border">
-          <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
-            Daily Revenue — June 2025
-          </h3>
-          <div className="p-4 md:p-5">
-            <div className="flex h-40 items-end justify-between gap-3">
-              {DAILY_REVENUE.map((d) => (
-                <div
-                  key={d.day}
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-2"
-                >
-                  <div
-                    className={
-                      d.peak
-                        ? "w-full rounded-t-md bg-chart-bar-peak"
-                        : "w-full rounded-t-md bg-chart-bar"
-                    }
-                    style={{ height: `${d.value}%` }}
-                  />
-                  <span className="text-xs text-text-muted">{d.day}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-surface border border-border">
-          <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
-            Revenue by Service
-          </h3>
-          <div className="p-4 md:p-5">
-            <div className="space-y-4">
-              {REVENUE_BY_SERVICE.map((s) => (
-                <div key={s.label}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-text-primary">{s.label}</span>
-                    <span className="font-semibold text-text-primary">
-                      {s.percent}%
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
-                    <div
-                      className={`h-full rounded-full ${s.color}`}
-                      style={{ width: `${s.percent}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p className="mt-2 text-3xl font-bold text-text-primary">
+            {formatMoney(summary.average_booking_value, summary.currency)}
+          </p>
+          <p className="mt-2 text-xs text-text-muted">
+            All-time: {formatMoney(summary.total_revenue_all_time, summary.currency)}
+          </p>
         </div>
       </div>
 
       <div className="rounded-xl bg-surface border border-border">
         <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
-          Top Earning Cleaners — June
+          Revenue by Service
         </h3>
         <div className="p-4 md:p-5">
-          <ResponsiveTable
-            columns={columns}
-            data={TOP_CLEANERS}
-            keyExtractor={(c) => c.rank.toString()}
-          />
+          {summary.revenue_by_service.length === 0 ? (
+            <p className="text-sm text-text-secondary">No service revenue recorded yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {summary.revenue_by_service.map((s, i) => {
+                const percent =
+                  totalServiceRevenue > 0
+                    ? Math.round((s.revenue / totalServiceRevenue) * 100)
+                    : 0;
+                return (
+                  <div key={s.service_name}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-text-primary">
+                        {s.service_name}{" "}
+                        <span className="text-text-muted">
+                          ({s.bookings_count} booking{s.bookings_count === 1 ? "" : "s"})
+                        </span>
+                      </span>
+                      <span className="font-semibold text-text-primary">
+                        {formatMoney(s.revenue, summary.currency)} · {percent}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                      <div
+                        className={`h-full rounded-full ${SERVICE_COLORS[i % SERVICE_COLORS.length]}`}
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-surface border border-border">
+        <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
+          Top Earning Cleaners
+        </h3>
+        <div className="p-4 md:p-5">
+          {summary.top_earning_cleaners.length === 0 ? (
+            <p className="text-sm text-text-secondary">No cleaner earnings recorded yet.</p>
+          ) : (
+            <ResponsiveTable
+              columns={columns}
+              data={summary.top_earning_cleaners}
+              keyExtractor={(c) => c.cleaner_id}
+            />
+          )}
         </div>
       </div>
     </div>

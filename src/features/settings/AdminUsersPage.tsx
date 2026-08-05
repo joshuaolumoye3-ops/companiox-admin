@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Check, X, Plus } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
@@ -6,6 +6,14 @@ import {
   ResponsiveTable,
   type ResponsiveTableColumn,
 } from "@/components/ui/ResponsiveTable";
+import { useAuthStore } from "@/store/authStore";
+import {
+  createAdminUser,
+  deleteAdminUser,
+  fetchAdminUsers,
+  updateAdminUser,
+  type AdminUserRecord,
+} from "./adminUsersApi";
 
 function SettingsTabs() {
   return (
@@ -33,6 +41,7 @@ function SettingsTabs() {
 }
 
 type Admin = {
+  id: string;
   name: string;
   email: string;
   role: string;
@@ -41,38 +50,8 @@ type Admin = {
   status: string;
   statusTone: StatusTone;
   isCurrentUser?: boolean;
+  isActive: boolean;
 };
-
-const ADMINS: Admin[] = [
-  {
-    name: "Kingsley Madila",
-    email: "admin@cleannow.de",
-    role: "Super Admin",
-    roleTone: "amber",
-    lastLogin: "Today 09:00",
-    status: "Active",
-    statusTone: "green",
-    isCurrentUser: true,
-  },
-  {
-    name: "Sarah Admin",
-    email: "sarah.a@cleannow.de",
-    role: "Moderator",
-    roleTone: "blue",
-    lastLogin: "Yesterday",
-    status: "Active",
-    statusTone: "green",
-  },
-  {
-    name: "Tom Support",
-    email: "tom.s@cleannow.de",
-    role: "Support Only",
-    roleTone: "gray",
-    lastLogin: "3 days ago",
-    status: "Active",
-    statusTone: "green",
-  },
-];
 
 const PERMISSIONS: {
   label: string;
@@ -132,31 +111,146 @@ function PermissionIcon({ allowed }: { allowed: boolean }) {
   );
 }
 
+function formatLastLogin(value: string) {
+  const parsedDate = new Date(value);
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Never";
+  }
+  return parsedDate.toLocaleDateString();
+}
+
 export function AdminUsersPage() {
+  const currentAdmin = useAuthStore((state) => state.admin);
+  const [admins, setAdmins] = useState<Admin[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
   const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("Support Only");
   const [tempPassword, setTempPassword] = useState("Auto-generate");
   const [sendInvite, setSendInvite] = useState(true);
+  const [isActive, setIsActive] = useState(true);
+  const [editingAdminId, setEditingAdminId] = useState<string | null>(null);
 
-  const handleCreateAdmin = () => {
-    if (!firstName || !email) {
-      alert("Please fill in all fields");
-      return;
-    }
-    alert(`Admin "${firstName}" created successfully!`);
+  const resetForm = () => {
     setFirstName("");
     setEmail("");
     setRole("Support Only");
+    setTempPassword("Auto-generate");
+    setSendInvite(true);
+    setIsActive(true);
+    setEditingAdminId(null);
   };
 
-  const handleEditAdmin = (email: string) => {
-    alert(`Edit admin: ${email}`);
+  const loadAdmins = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetchAdminUsers({ page: 1, limit: 100 });
+      const mappedAdmins = response.items.map((item: AdminUserRecord) => ({
+        id: item.id,
+        name: item.full_name || item.email,
+        email: item.email,
+        role: item.email === currentAdmin?.email ? "Super Admin" : "Admin",
+        roleTone: (item.email === currentAdmin?.email ? "amber" : "blue") as StatusTone,
+        lastLogin: formatLastLogin(item.updated_at),
+        status: item.is_active ? "Active" : "Suspended",
+        statusTone: (item.is_active ? "green" : "gray") as StatusTone,
+        isCurrentUser: currentAdmin?.id === item.id,
+        isActive: item.is_active,
+      }));
+      setAdmins(mappedAdmins);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load admin users");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleRemoveAdmin = (email: string) => {
-    if (confirm(`Are you sure you want to remove this admin?`)) {
-      alert(`Admin removed: ${email}`);
+  useEffect(() => {
+    void loadAdmins();
+  }, [currentAdmin?.id]);
+
+  const generatePassword = () => `CleanNow-${Math.random().toString(36).slice(-6)}!`;
+
+  const handleCreateOrUpdateAdmin = async () => {
+    if (!firstName.trim() || !email.trim()) {
+      setError("Please fill in all fields");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const password =
+        tempPassword.trim() && tempPassword.trim().toLowerCase() !== "auto-generate"
+          ? tempPassword.trim()
+          : generatePassword();
+
+      if (editingAdminId) {
+        const updated = await updateAdminUser(editingAdminId, {
+          email: email.trim().toLowerCase(),
+          full_name: firstName.trim(),
+          password: password,
+          is_active: isActive,
+        });
+        setSuccess(`Admin "${updated.full_name || updated.email}" updated successfully.`);
+      } else {
+        const created = await createAdminUser({
+          email: email.trim().toLowerCase(),
+          full_name: firstName.trim(),
+          password,
+          is_active: isActive,
+        });
+        setSuccess(`Admin "${created.full_name || created.email}" created successfully.`);
+      }
+
+      resetForm();
+      await loadAdmins();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save admin user");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditAdmin = (admin: Admin) => {
+    setEditingAdminId(admin.id);
+    setFirstName(admin.name);
+    setEmail(admin.email);
+    setRole(admin.role);
+    setTempPassword("Auto-generate");
+    setSendInvite(true);
+    setIsActive(admin.isActive);
+    setError(null);
+    setSuccess(null);
+  };
+
+  const handleRemoveAdmin = async (admin: Admin) => {
+    if (!window.confirm(`Are you sure you want to remove ${admin.email}?`)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      await deleteAdminUser(admin.id);
+      setSuccess(`Admin "${admin.email}" removed successfully.`);
+      if (editingAdminId === admin.id) {
+        resetForm();
+      }
+      await loadAdmins();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to remove admin user");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -211,14 +305,14 @@ export function AdminUsersPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => handleEditAdmin(item.email)}
+              onClick={() => handleEditAdmin(item)}
               className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-surface-muted transition-colors"
             >
               Edit
             </button>
             <button
               type="button"
-              onClick={() => handleRemoveAdmin(item.email)}
+              onClick={() => handleRemoveAdmin(item)}
               className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-red-100 transition-colors"
             >
               Remove
@@ -262,16 +356,22 @@ export function AdminUsersPage() {
                 Admin Accounts
               </h3>
               <span className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-text-secondary">
-                3 active
+                {admins.filter((item) => item.isActive).length} active
               </span>
             </div>
             <div className="p-4 md:p-5 pt-0">
-              <ResponsiveTable
-                columns={columns}
-                data={ADMINS}
-                keyExtractor={(item) => item.email}
-                emptyMessage="No admin accounts found."
-              />
+              {isLoading ? (
+                <div className="py-6 text-center text-sm text-text-secondary">
+                  Loading admin accounts...
+                </div>
+              ) : (
+                <ResponsiveTable
+                  columns={columns}
+                  data={admins}
+                  keyExtractor={(item) => item.id}
+                  emptyMessage="No admin accounts found."
+                />
+              )}
             </div>
           </div>
 
@@ -322,19 +422,30 @@ export function AdminUsersPage() {
 
         <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
           <h3 className="mb-4 font-semibold text-text-primary">
-            Add New Admin
+            {editingAdminId ? "Update Admin" : "Add New Admin"}
           </h3>
 
           <div className="space-y-4">
+            {error ? (
+              <div className="rounded-lg border border-danger bg-red-50 p-3 text-sm text-text-primary">
+                {error}
+              </div>
+            ) : null}
+            {success ? (
+              <div className="rounded-lg border border-success bg-emerald-50 p-3 text-sm text-text-primary">
+                {success}
+              </div>
+            ) : null}
+
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                First Name
+                Full Name
               </label>
               <input
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="First name"
+                placeholder="Full name"
                 className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
               />
             </div>
@@ -369,7 +480,7 @@ export function AdminUsersPage() {
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                Temporary Password
+                 Password
               </label>
               <input
                 type="text"
@@ -378,6 +489,23 @@ export function AdminUsersPage() {
                 className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
               />
             </div>
+
+            <label className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-text-primary">
+                  Account active
+                </p>
+                <p className="text-xs text-text-muted">
+                  Allow this admin to sign in
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                className="h-4 w-4 rounded border-border text-brand-blue focus:ring-brand-blue/20"
+              />
+            </label>
 
             <label className="flex items-center justify-between">
               <div>
@@ -396,14 +524,32 @@ export function AdminUsersPage() {
               />
             </label>
 
-            <button
-              type="button"
-              onClick={handleCreateAdmin}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors"
-            >
-              <Plus size={15} />
-              Create Admin
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleCreateOrUpdateAdmin}
+                disabled={isSubmitting}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand-blue py-2.5 text-sm font-semibold text-white hover:bg-brand-blue-dark transition-colors disabled:opacity-60"
+              >
+                <Plus size={15} />
+                {isSubmitting
+                  ? editingAdminId
+                    ? "Updating..."
+                    : "Creating..."
+                  : editingAdminId
+                    ? "Update Admin"
+                    : "Create Admin"}
+              </button>
+              {editingAdminId ? (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="rounded-lg border border-border px-3 py-2.5 text-sm font-semibold text-text-secondary"
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
