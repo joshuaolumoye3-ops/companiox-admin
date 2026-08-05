@@ -44,6 +44,10 @@ function formatDate(iso: string) {
   });
 }
 
+function formatPeriod(start: string, end: string) {
+  return `${formatDate(start)} – ${formatDate(end)}`;
+}
+
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
     day: "2-digit",
