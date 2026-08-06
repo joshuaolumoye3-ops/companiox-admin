@@ -118,7 +118,7 @@ export async function fetchCleanerById(id: string) {
 }
 
 export async function approveCleaner(id: string) {
-  const { data } = await apiClient.put(`/api/v1/admin/cleaners/${id}/approve`);
+  const { data } = await apiClient.put(`/admin/cleaners/${id}/approve`);
   return data;
 }
 
@@ -139,7 +139,7 @@ export async function suspendCleaner(id: string, payload: { reason: string }) {
 }
 
 export async function unsuspendCleaner(id: string) {
-  const { data } = await apiClient.put(`/api/v1/admin/cleaners/${id}/unsuspend`);
+  const { data } = await apiClient.put(`/admin/cleaners/${id}/unsuspend`);
   return data;
 }
 
