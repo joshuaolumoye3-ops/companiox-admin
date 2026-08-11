@@ -5,7 +5,6 @@ import {
   Users,
   Sparkles,
   Download,
-  FileText,
   AlertTriangle,
 } from "lucide-react";
 import type { AdminReportType } from "./reportsApi";

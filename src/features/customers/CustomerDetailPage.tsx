@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ChevronLeft,
-  MessageSquare,
   AlertTriangle,
   ClipboardList,
   Wallet,

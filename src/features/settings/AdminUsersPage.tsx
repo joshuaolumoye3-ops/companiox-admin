@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, Check, X, Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import {
   ResponsiveTable,
@@ -52,64 +52,6 @@ type Admin = {
   isCurrentUser?: boolean;
   isActive: boolean;
 };
-
-const PERMISSIONS: {
-  label: string;
-  superAdmin: boolean;
-  moderator: boolean;
-  supportOnly: boolean;
-}[] = [
-  {
-    label: "View Dashboard",
-    superAdmin: true,
-    moderator: true,
-    supportOnly: true,
-  },
-  {
-    label: "Manage Bookings",
-    superAdmin: true,
-    moderator: true,
-    supportOnly: false,
-  },
-  {
-    label: "Approve Cleaners",
-    superAdmin: true,
-    moderator: true,
-    supportOnly: false,
-  },
-  {
-    label: "Manage Payouts",
-    superAdmin: true,
-    moderator: false,
-    supportOnly: false,
-  },
-  {
-    label: "Edit Settings",
-    superAdmin: true,
-    moderator: false,
-    supportOnly: false,
-  },
-  {
-    label: "Manage Admins",
-    superAdmin: true,
-    moderator: false,
-    supportOnly: false,
-  },
-  {
-    label: "Message Users",
-    superAdmin: true,
-    moderator: true,
-    supportOnly: true,
-  },
-];
-
-function PermissionIcon({ allowed }: { allowed: boolean }) {
-  return allowed ? (
-    <Check size={16} className="text-success" />
-  ) : (
-    <X size={16} className="text-danger" />
-  );
-}
 
 function formatLastLogin(value: string) {
   const parsedDate = new Date(value);
