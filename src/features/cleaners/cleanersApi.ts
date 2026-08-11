@@ -10,6 +10,8 @@ export type AdminCleaner = {
   status: CleanerStatus;
   average_rating: number;
   commission_rate: number;
+  commission_percentage: number;
+  tier: string;
   completed_jobs: number;
   created_at: string;
 };
@@ -92,7 +94,9 @@ export type CleanerDetail = {
   average_rating: number;
   completed_jobs: number;
   active_bookings: number;
+  tier: string;
   commission_rate: number;
+  commission_percentage: number;
   commission_source: string;
   bank_details: CleanerBankDetails | null;
   services: CleanerServiceLink[];

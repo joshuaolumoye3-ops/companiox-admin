@@ -5,6 +5,7 @@ import {
 } from "@/components/ui/ResponsiveTable";
 import { useRevenueSummary } from "./useRevenueSummary";
 import type { TopEarningCleaner } from "./revenueApi";
+import { formatCurrencyAmount } from "@/utils/currency";
 
 const SERVICE_COLORS = [
   "bg-brand-blue",
@@ -22,11 +23,7 @@ const RANK_COLORS: Record<number, string> = {
 };
 
 function formatMoney(amountInMinorUnits: number, currency: string) {
-  const symbol = currency === "NGN" ? "₦" : currency === "EUR" ? "€" : `${currency} `;
-  return `${symbol}${(amountInMinorUnits).toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`;
+  return formatCurrencyAmount(amountInMinorUnits, currency);
 }
 
 export function RevenuePage() {

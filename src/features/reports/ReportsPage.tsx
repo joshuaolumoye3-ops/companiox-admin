@@ -62,7 +62,7 @@ function ExportButtons({
         <Download size={14} />
         {isLoading ? "Preparing CSV…" : "Export CSV"}
       </button>
-      <button
+      {/* <button
         type="button"
         disabled
         title="PDF export coming soon"
@@ -70,7 +70,7 @@ function ExportButtons({
       >
         <FileText size={14} />
         Export PDF
-      </button>
+      </button> */}
     </div>
   );
 }

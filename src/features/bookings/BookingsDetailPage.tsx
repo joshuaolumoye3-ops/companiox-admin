@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MessageSquare, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
+import { useCurrencyStore } from "@/store/currencyStore";
+import { formatCurrencyAmount } from "@/utils/currency";
 import { useBookingDetail } from "./useBookingDetail";
 
 const STATUS_TONE: Record<string, StatusTone> = {
@@ -15,8 +17,8 @@ const STATUS_TONE: Record<string, StatusTone> = {
   DISPUTED: "red",
 };
 
-function formatCurrency(amount: number) {
-  return `₦${amount.toLocaleString()}`;
+function formatCurrency(amount: number, currency: string) {
+  return formatCurrencyAmount(amount, currency);
 }
 
 function formatDate(dateStr: string) {
@@ -42,6 +44,7 @@ export function BookingDetailPage() {
   const setPageHeader = usePageHeaderStore((s) => s.setPageHeader);
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
   const { booking: data, isLoading, error } = useBookingDetail(id);
+  const currency = useCurrencyStore((s) => s.currency);
 
   useEffect(() => {
     if (!data) return;
@@ -73,11 +76,24 @@ export function BookingDetailPage() {
 
   if (!data) return null;
 
-  const { booking, client, cleaner, payment, service, address, refunds, status_logs } = data;
+  const { booking, client, cleaner, payment, service, address, refunds, status_logs, commission_breakdown, platform_percentage, platform_amount, applied_tier } = data;
+  const displayCurrency = data.currency ?? currency;
 
-  const commissionRate = 0.2;
-  const commission = Math.round(booking.total_price * commissionRate);
-  const cleanerPayout = booking.total_price - commission;
+  const commissionRate = platform_percentage !== undefined ? platform_percentage / 100 : booking.commission_rate ?? 0.2;
+  const commissionTotal = platform_amount !== undefined
+    ? platform_amount
+    : commission_breakdown
+    ? Object.values(commission_breakdown).reduce((sum, tier) => sum + tier.amount, 0)
+    : Math.round(booking.total_price * commissionRate);
+  const cleanerPayout = booking.total_price - commissionTotal;
+
+  const commissionTiers = commission_breakdown
+    ? [
+        { key: "standard", label: "Standard Provider", data: commission_breakdown.standard },
+        { key: "top_provider", label: "Top Provider", data: commission_breakdown.top_provider },
+        { key: "loyal_provider", label: "Loyal Provider", data: commission_breakdown.loyal_provider },
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
@@ -98,19 +114,19 @@ export function BookingDetailPage() {
           >
             Override Status
           </Link>
-          <Link
+          {/* <Link
             to={`/bookings/${booking.id}/dispute`}
             className="rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-danger hover:bg-red-100"
           >
             Flag Dispute
-          </Link>
-          <button
+          </Link> */}
+          {/*<button
             type="button"
             className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
           >
             <MessageSquare size={15} />
             Message Parties
-          </button>
+          </button>*/}
         </div>
       </div>
 
@@ -144,25 +160,54 @@ export function BookingDetailPage() {
               Payment Breakdown
             </h3>
             <dl className="divide-y divide-border px-5">
-              <Row label="Base Price" value={formatCurrency(booking.base_price)} />
-              <Row label="Extras" value={formatCurrency(booking.extras_total)} />
+              <Row label="Base Price" value={formatCurrency(booking.base_price, displayCurrency)} />
+              <Row label="Extras" value={formatCurrency(booking.extras_total, displayCurrency)} />
               {booking.promo_discount > 0 && (
                 <Row
                   label="Promo Discount"
-                  value={`-${formatCurrency(booking.promo_discount)}`}
+                  value={`-${formatCurrency(booking.promo_discount, displayCurrency)}`}
                 />
               )}
               <Row
                 label="Total Charged"
-                value={formatCurrency(booking.total_price)}
+                value={formatCurrency(booking.total_price, displayCurrency)}
                 valueClass="font-bold text-text-primary"
               />
+              {commissionTiers.length > 0 ? (
+                <div className="space-y-4 py-3">
+                  <div>
+                    <p className="text-sm font-semibold text-text-primary">
+                      Commission tier breakdown
+                    </p>
+                    <p className="text-xs text-text-secondary">
+                      {applied_tier ? `Applied tier: ${applied_tier.replace("_", " ")}` : "Commission schedule"}
+                      {platform_percentage !== undefined && ` · ${Math.round(platform_percentage)}% applied`}
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {commissionTiers.map(({ key, label, data }) => (
+                      <div
+                        key={key}
+                        className="rounded-2xl border border-border bg-surface p-4 text-sm"
+                      >
+                        <p className="font-semibold text-text-primary">{label}</p>
+                        <p className="mt-2 text-text-secondary">
+                          {formatCurrency(data.amount, displayCurrency)}
+                        </p>
+                        <p className="mt-1 text-xs text-text-secondary">
+                          {data.percentage}%
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               <Row
-                label="Platform Commission (20%)"
-                value={formatCurrency(commission)}
+                label={`Platform Commission (${Math.round(commissionRate * 100)}%)`}
+                value={formatCurrency(commissionTotal, displayCurrency)}
                 valueClass="font-medium text-success"
               />
-              <Row label="Cleaner Payout" value={formatCurrency(cleanerPayout)} />
+              <Row label="Cleaner Payout" value={formatCurrency(cleanerPayout, displayCurrency)} />
               {payment && (
                 <>
                   <div className="flex items-center justify-between py-3 text-sm">
@@ -184,6 +229,7 @@ export function BookingDetailPage() {
                   label="Refunded"
                   value={formatCurrency(
                     refunds.reduce((sum, r) => sum + r.amount, 0),
+                    displayCurrency,
                   )}
                   valueClass="font-medium text-danger"
                   last
@@ -259,12 +305,12 @@ export function BookingDetailPage() {
                 >
                   View Profile
                 </Link>
-                <button
+                {/*<button
                   type="button"
                   className="flex-1 rounded-lg bg-brand-blue py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
                 >
                   Message
-                </button>
+                </button>*/}
               </div>
             </div>
           </div>
@@ -289,7 +335,7 @@ export function BookingDetailPage() {
                     <div className="flex items-center justify-between py-3">
                       <span className="text-text-secondary">Payout (this job)</span>
                       <span className="font-medium text-text-primary">
-                        {formatCurrency(cleanerPayout)}
+                        {formatCurrency(cleanerPayout, displayCurrency)}
                       </span>
                     </div>
                   </dl>
@@ -300,12 +346,12 @@ export function BookingDetailPage() {
                     >
                       View Profile
                     </Link>
-                    <button
+                    {/*<button
                       type="button"
                       className="flex-1 rounded-lg bg-brand-blue py-2 text-sm font-semibold text-white hover:bg-brand-blue-dark"
                     >
                       Message
-                    </button>
+                    </button>*/}
                   </div>
                 </>
               ) : (

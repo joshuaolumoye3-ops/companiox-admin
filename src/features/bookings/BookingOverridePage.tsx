@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
-import { overrideBookingStatus } from "./bookingsApi";
+import { fetchBookingById, overrideBookingStatus } from "./bookingsApi";
 
 type StatusOption = {
   key: string;
@@ -15,7 +15,7 @@ type StatusOption = {
 
 const STATUS_OPTIONS: StatusOption[] = [
   {
-    key: "PENDING",
+    key: "PENDING_PAYMENT",
     label: "Pending Payment",
     tone: "amber",
     description: "Awaiting customer payment",
@@ -33,7 +33,7 @@ const STATUS_OPTIONS: StatusOption[] = [
     description: "Job done, release payment",
   },
   {
-    key: "CANCELLED",
+    key: "CANCELLED_FULL_REFUND",
     label: "Cancelled",
     tone: "red",
     description: "Cancel and trigger refund",
@@ -51,6 +51,29 @@ export function BookingOverridePage() {
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  function resolveSelectedStatus(status?: string, hasCleaner = false) {
+    const normalized = (status ?? "").toUpperCase();
+
+    if (["PENDING_PAYMENT", "PENDING"].includes(normalized)) {
+      return "PENDING_PAYMENT";
+    }
+
+    if (["COMPLETED", "REVIEWED", "REVIEWING"].includes(normalized)) {
+      return "COMPLETED";
+    }
+
+    if (["CANCELLED", "CANCELLED_FULL_REFUND", "CANCELLED_WITH_FEE", "BOOKING_EXPIRED"].includes(normalized)) {
+      return "CANCELLED_FULL_REFUND";
+    }
+
+    if (hasCleaner || ["CONFIRMED", "MATCHING", "ON_THE_WAY", "IN_PROGRESS"].includes(normalized)) {
+      return "CONFIRMED";
+    }
+
+    return "COMPLETED";
+  }
 
   useEffect(() => {
     setPageHeader([
@@ -60,10 +83,38 @@ export function BookingOverridePage() {
     return () => clearPageHeader();
   }, [bookingId, setPageHeader, clearPageHeader]);
 
+  useEffect(() => {
+    if (!bookingId) return;
+
+    let isActive = true;
+
+    async function loadCurrentStatus() {
+      try {
+        const detail = await fetchBookingById(bookingId);
+        if (!isActive) return;
+
+        const status = resolveSelectedStatus(
+          detail?.booking?.status,
+          Boolean(detail?.cleaner),
+        );
+        setSelected(status);
+      } catch {
+        // Keep the existing selection if the detail lookup fails.
+      }
+    }
+
+    loadCurrentStatus();
+
+    return () => {
+      isActive = false;
+    };
+  }, [bookingId]);
+
   // const selectedOption = STATUS_OPTIONS.find((o) => o.key === selected)!;
 
   async function handleApply() {
     setError(null);
+    setSuccessMessage(null);
     if (!reason.trim()) {
       setError("Please provide a reason for this override.");
       return;
@@ -74,6 +125,7 @@ export function BookingOverridePage() {
         new_status: selected,
         reason: reason.trim(),
       });
+      setSuccessMessage("Booking status updated.");
       navigate(`/bookings/${bookingId}`);
     } catch (err: any) {
       setError(
@@ -111,6 +163,12 @@ export function BookingOverridePage() {
         {error && (
           <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
             {error}
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            {successMessage}
           </div>
         )}
 
@@ -168,7 +226,7 @@ export function BookingOverridePage() {
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={handleApply}
@@ -182,6 +240,35 @@ export function BookingOverridePage() {
             )}
             Apply Override
           </button>
+
+          {/* <button
+            type="button"
+            onClick={handleRequestRefundDetails}
+            disabled={isRequestingDetails}
+            className="flex items-center gap-2 rounded-lg border border-brand-blue/30 bg-brand-blue/10 px-6 py-2.5 text-sm font-semibold text-brand-blue hover:bg-brand-blue/20 disabled:opacity-60"
+          >
+            {isRequestingDetails ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Send size={16} />
+            )}
+            Request Refund Details
+          </button> */}
+
+          {/* <button
+            type="button"
+            onClick={handleDeleteBooking}
+            disabled={isDeleting}
+            className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-6 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+          >
+            {isDeleting ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Trash2 size={16} />
+            )}
+            Delete Booking
+          </button> */}
+
           <Link
             to={`/bookings/${bookingId}`}
             className="rounded-lg border border-border bg-surface px-6 py-2.5 text-sm font-semibold text-text-secondary hover:bg-surface-muted"

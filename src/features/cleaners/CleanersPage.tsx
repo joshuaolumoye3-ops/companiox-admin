@@ -109,6 +109,7 @@ export function CleanersPage() {
       "Phone",
       "Status",
       "Rating",
+      "Tier",
       "Completed Jobs",
       "Commission Rate",
       "Joined",
@@ -119,8 +120,9 @@ export function CleanersPage() {
       c.phone_number,
       c.status,
       c.average_rating,
+      c.tier,
       c.completed_jobs,
-      c.commission_rate,
+      `${Math.round(c.commission_rate * 100)}%`,
       c.created_at,
     ]);
     const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
@@ -168,6 +170,14 @@ export function CleanersPage() {
         <span className="font-medium text-amber-500">
           {c.average_rating > 0 ? `★ ${c.average_rating.toFixed(1)}` : "★ —"}
         </span>
+      ),
+    },
+    {
+      key: "tier",
+      label: "Tier",
+      hideOnMobile: true,
+      render: (c) => (
+        <span className="text-text-secondary capitalize">{c.tier.replace(/_/g, " ")}</span>
       ),
     },
     {

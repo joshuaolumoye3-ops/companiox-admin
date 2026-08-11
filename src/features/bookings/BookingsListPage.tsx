@@ -1,13 +1,15 @@
 import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { Search, Download, Plus, Loader2 } from "lucide-react";
+import { Search, Download, Loader2 } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import {
   ResponsiveTable,
   type ResponsiveTableColumn,
 } from "@/components/ui/ResponsiveTable";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
+import { useCurrencyStore } from "@/store/currencyStore";
+import { formatCurrencyAmount } from "@/utils/currency";
 import { useBookingsList } from "./useBookingsList";
 import type { AdminBooking } from "./bookingsApi";
 
@@ -28,13 +30,13 @@ const STATUS_TONE: Record<string, StatusTone> = {
   DISPUTED: "red",
 };
 
-function formatAmount(amount: number) {
-  return `₦${amount.toLocaleString()}`;
+function formatAmount(amount: number, currency: string) {
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function BookingsListPage() {
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
-  const navigate = useNavigate();
+  const currency = useCurrencyStore((s) => s.currency);
   const {
     items,
     meta,
@@ -140,7 +142,7 @@ export function BookingsListPage() {
       label: "Amount",
       render: (item) => (
         <span className="font-medium text-text-primary">
-          {formatAmount(item.total_price)}
+          {formatAmount(item.total_price, currency)}
         </span>
       ),
     },
@@ -194,14 +196,14 @@ export function BookingsListPage() {
             <Download size={16} />
             Export CSV
           </button>
-          <button
+          {/*<button
             type="button"
             onClick={() => navigate("/bookings")}
             className="flex items-center gap-2 rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-dark"
           >
             <Plus size={16} />
             New Booking
-          </button>
+          </button>*/}
         </div>
       </div>
 

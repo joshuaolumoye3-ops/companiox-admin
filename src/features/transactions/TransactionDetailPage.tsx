@@ -92,6 +92,7 @@ export function TransactionDetailPage() {
   const canHold =
     payment.status === "captured" && !payment.held_for_payout && !payment.payout_id;
   const canRefund = payment.status === "captured" || payment.status === "held";
+  const refundableAmountMinor = Number(payment.refundable_amount ?? payment.amount ?? 0);
 
   const handleHoldSubmit = async () => {
     if (!holdReason.trim()) return;
@@ -378,9 +379,9 @@ export function TransactionDetailPage() {
                   type="button"
                   onClick={() => {
                     setRefundOpen(true);
-                    setRefundAmount((payment.amount / 100).toFixed(2));
+                    setRefundAmount((refundableAmountMinor / 100).toFixed(2));
                   }}
-                  disabled={!canRefund}
+                  disabled={!canRefund || refundableAmountMinor <= 0}
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-50 py-2.5 text-sm font-semibold text-danger hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Undo2 size={15} />
@@ -395,7 +396,7 @@ export function TransactionDetailPage() {
                     type="number"
                     step="0.01"
                     min="0"
-                    max={payment.amount / 100}
+                    max={refundableAmountMinor / 100}
                     value={refundAmount}
                     onChange={(e) => setRefundAmount(e.target.value)}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"

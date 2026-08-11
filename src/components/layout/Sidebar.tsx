@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { LogOut } from "lucide-react";
 import { NAV_GROUPS } from "@/constants/nav";
 import { useAuthStore } from "@/store/authStore";
+import { fetchDashboardStats, type DashboardStats } from "@/features/dashboard/dashboardApi";
 
 export function Sidebar({
   mobileMenuOpen = false,
@@ -13,6 +15,28 @@ export function Sidebar({
 }) {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadStats = async () => {
+      try {
+        const nextStats = await fetchDashboardStats();
+        if (mounted) setStats(nextStats);
+      } catch {
+        // Sidebar badges are supplementary; keep navigation usable if the
+        // dashboard request temporarily fails.
+      }
+    };
+
+    void loadStats();
+    const interval = window.setInterval(loadStats, 30_000);
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   function handleLogout() {
     logout();
@@ -55,6 +79,11 @@ export function Sidebar({
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const liveBadge = item.path === "/bookings"
+                    ? stats?.bookings.in_progress
+                    : item.path === "/cleaners"
+                      ? stats?.cleaners.under_review
+                      : item.badge;
                   return (
                     <NavLink
                       key={item.path}
@@ -71,7 +100,7 @@ export function Sidebar({
                     >
                       <Icon size={18} strokeWidth={2} className="shrink-0" />
                       <span className="flex-1">{item.label}</span>
-                      {item.badge != null && (
+                      {liveBadge != null && liveBadge > 0 && (
                         <span
                           className={clsx(
                             "min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center",
@@ -80,7 +109,7 @@ export function Sidebar({
                               : "bg-warning text-white",
                           )}
                         >
-                          {item.badge}
+                          {liveBadge}
                         </span>
                       )}
                     </NavLink>

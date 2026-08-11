@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { usePageHeaderStore } from "@/store/pageHeaderStore";
+import { useCurrencyStore } from "@/store/currencyStore";
+import { getCurrencySymbol } from "@/utils/currency";
 import { issueBookingRefund, forceCancelBooking } from "./bookingsApi";
 
 export function BookingDisputePage() {
   const { id } = useParams();
   const bookingId = id ?? "";
   const navigate = useNavigate();
+  const currency = useCurrencyStore((s) => s.currency);
   const setPageHeader = usePageHeaderStore((s) => s.setPageHeader);
   const clearPageHeader = usePageHeaderStore((s) => s.clearPageHeader);
 
@@ -119,7 +122,7 @@ export function BookingDisputePage() {
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-text-muted">
-                ₦
+                {getCurrencySymbol(currency)}
               </span>
               <input
                 type="number"

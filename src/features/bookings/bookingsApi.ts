@@ -69,6 +69,21 @@ export type BookingDetailResponse = {
     promo_discount: number;
     total_price: number;
     payment_id: string;
+    commission_rate?: number;
+    commission_breakdown?: {
+      loyal_provider: {
+        amount: number;
+        percentage: number;
+      };
+      standard: {
+        amount: number;
+        percentage: number;
+      };
+      top_provider: {
+        amount: number;
+        percentage: number;
+      };
+    };
     created_at: string;
     updated_at: string;
   };
@@ -123,6 +138,25 @@ export type BookingDetailResponse = {
     is_active: boolean;
   };
   status_logs: BookingStatusLog[];
+  applied_tier?: string;
+  platform_percentage?: number;
+  platform_amount?: number;
+  cleaner_net_amount?: number;
+  commission_breakdown?: {
+    standard: {
+      amount: number;
+      percentage: number;
+    };
+    loyal_provider: {
+      amount: number;
+      percentage: number;
+    };
+    top_provider: {
+      amount: number;
+      percentage: number;
+    };
+  };
+  currency?: string;
 };
 
 export async function fetchBookings(params: BookingsQueryParams = {}) {
@@ -134,7 +168,7 @@ export async function fetchBookings(params: BookingsQueryParams = {}) {
 }
 
 export async function fetchBookingById(id: string) {
-  const { data } = await apiClient.get<{ data: any }>(
+  const { data } = await apiClient.get<{ data: BookingDetailResponse }>(
     `/admin/bookings/${id}`,
   );
   return data.data;
@@ -157,6 +191,25 @@ export async function overrideBookingCleaner(
 ) {
   const { data } = await apiClient.post(
     `/admin/bookings/${id}/override-cleaner`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteBooking(id: string, payload: { reason: string }) {
+  const { data } = await apiClient.post(
+    `/admin/bookings/${id}/delete`,
+    payload,
+  );
+  return data;
+}
+
+export async function requestBookingRefundDetails(
+  id: string,
+  payload: { reason: string },
+) {
+  const { data } = await apiClient.post(
+    `/admin/bookings/${id}/request-refund-details`,
     payload,
   );
   return data;

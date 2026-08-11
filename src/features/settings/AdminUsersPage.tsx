@@ -375,7 +375,7 @@ export function AdminUsersPage() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface border border-border">
+          {/* <div className="rounded-xl bg-surface border border-border">
             <h3 className="border-b border-border p-4 md:p-5 pb-4 font-semibold text-text-primary">
               Role Permissions
             </h3>
@@ -417,7 +417,7 @@ export function AdminUsersPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </div> */}
         </div>
 
         <div className="rounded-xl bg-surface border border-border p-4 md:p-5">
@@ -472,8 +472,8 @@ export function AdminUsersPage() {
                 onChange={(e) => setRole(e.target.value)}
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
               >
-                <option>Support Only</option>
-                <option>Moderator</option>
+                {/* <option>Support Only</option>
+                <option>Moderator</option> */}
                 <option>Super Admin</option>
               </select>
             </div>

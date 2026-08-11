@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { formatCurrencyAmount } from "@/utils/currency";
 import { useDashboard } from "./useDashboard";
 import type { AdminBooking } from "./dashboardApi";
 
@@ -22,12 +23,11 @@ const BOOKING_STATUS_TONE: Record<string, StatusTone> = {
 };
 
 function formatCurrency(amount: number, currency: string) {
-  const symbol = currency === "NGN" ? "₦" : currency;
-  return `${symbol}${amount.toLocaleString()}`;
+  return formatCurrencyAmount(amount, currency);
 }
 
-function formatBookingAmount(amount: number) {
-  return `₦${amount.toLocaleString()}`;
+function formatBookingAmount(amount: number, currency: string) {
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function DashboardPage() {
@@ -213,7 +213,7 @@ export function DashboardPage() {
                       {b.cleaner_name ?? "—"}
                     </td>
                     <td className="px-5 py-3 font-medium text-text-primary">
-                      {formatBookingAmount(b.total_price)}
+                      {formatBookingAmount(b.total_price, stats.revenue.currency)}
                     </td>
                     <td className="px-5 py-3">
                       <StatusBadge

@@ -69,6 +69,12 @@ function formatPercentageInput(value: string | number | null | undefined) {
   return normalized ? `${normalized}%` : "0%";
 }
 
+function normalizePayoutSchedule(value: string | null | undefined) {
+  return String(value ?? "").toLowerCase().includes("all")
+    ? "all_time"
+    : "weekly";
+}
+
 function Toggle({
   label,
   description,
@@ -130,6 +136,7 @@ export function SettingsPage() {
   const [allowRecurring, setAllowRecurring] = useState(true);
   const [allowSameDay, setAllowSameDay] = useState(true);
   const [expressJobSurcharge, setExpressJobSurcharge] = useState(true);
+  const [expressJobSurchargeAmount, setExpressJobSurchargeAmount] = useState("15.00");
 
   const [earlyCancellationWindow, setEarlyCancellationWindow] = useState("24");
   const [earlyCancellationFee, setEarlyCancellationFee] = useState("€0.00");
@@ -162,6 +169,7 @@ export function SettingsPage() {
     setAllowRecurring(settings.allow_recurring ?? true);
     setAllowSameDay(settings.allow_same_day ?? true);
     setExpressJobSurcharge(settings.express_job_surcharge ?? true);
+    setExpressJobSurchargeAmount(settings.express_job_surcharge_amount || "15.00");
 
     setEarlyCancellationWindow(
       String(settings.early_cancellation_window_hours ?? settings.free_cancellation_window_hours ?? 24),
@@ -173,7 +181,7 @@ export function SettingsPage() {
     setFeeSplitPlatform(formatPercentageInput(settings.fee_split_platform_percent));
     setWaiveFirstCancellation(settings.waive_first_cancellation ?? true);
 
-    setPayoutSchedule(settings.payout_schedule || "Weekly (every Monday)");
+    setPayoutSchedule(normalizePayoutSchedule(settings.payout_schedule));
     setPayoutDelay(String(settings.payout_delay_hours ?? 24));
     setMinPayoutThreshold(formatCurrencyInput(settings.min_payout_threshold_amount));
     setAutoPayoutEnabled(settings.auto_payout_enabled ?? true);
@@ -196,6 +204,7 @@ export function SettingsPage() {
         allow_recurring: allowRecurring,
         allow_same_day: allowSameDay,
         express_job_surcharge: expressJobSurcharge,
+        express_job_surcharge_amount: expressJobSurchargeAmount.replace(/[^0-9.]/g, ""),
         early_cancellation_window_hours: parseInt(earlyCancellationWindow, 10) || 24,
         early_cancellation_fee_amount: earlyCancellationFee.replace(/[^0-9.]/g, ""),
         late_cancellation_window_hours: parseInt(lateCancellationWindow, 10) || 6,
@@ -225,6 +234,7 @@ export function SettingsPage() {
         setAllowRecurring(updatedSettings.allow_recurring ?? true);
         setAllowSameDay(updatedSettings.allow_same_day ?? true);
         setExpressJobSurcharge(updatedSettings.express_job_surcharge ?? true);
+        setExpressJobSurchargeAmount(updatedSettings.express_job_surcharge_amount || "15.00");
 
         setEarlyCancellationWindow(
           String(updatedSettings.early_cancellation_window_hours ?? updatedSettings.free_cancellation_window_hours ?? 24),
@@ -236,7 +246,7 @@ export function SettingsPage() {
         setFeeSplitPlatform(formatPercentageInput(updatedSettings.fee_split_platform_percent));
         setWaiveFirstCancellation(updatedSettings.waive_first_cancellation ?? true);
 
-        setPayoutSchedule(updatedSettings.payout_schedule || "Weekly (every Monday)");
+        setPayoutSchedule(normalizePayoutSchedule(updatedSettings.payout_schedule));
         setPayoutDelay(String(updatedSettings.payout_delay_hours ?? 24));
         setMinPayoutThreshold(formatCurrencyInput(updatedSettings.min_payout_threshold_amount));
         setAutoPayoutEnabled(updatedSettings.auto_payout_enabled ?? true);
@@ -349,12 +359,12 @@ export function SettingsPage() {
                 value={minLeadTime}
                 onChange={setMinLeadTime}
               />
-              <Toggle
+              {/* <Toggle
                 label="Allow Recurring Bookings"
                 description="Weekly and bi-weekly"
                 checked={allowRecurring}
                 onChange={setAllowRecurring}
-              />
+              /> */}
               <Toggle
                 label="Allow Same-Day Bookings"
                 description="With 2h lead time minimum"
@@ -363,9 +373,14 @@ export function SettingsPage() {
               />
               <Toggle
                 label="Express Job Surcharge"
-                description="+€10 for same-day bookings"
+                description="Add the configured amount to same-day bookings"
                 checked={expressJobSurcharge}
                 onChange={setExpressJobSurcharge}
+              />
+              <Field
+                label="Express Job Surcharge Amount (€)"
+                value={expressJobSurchargeAmount}
+                onChange={setExpressJobSurchargeAmount}
               />
             </div>
           </div>
@@ -421,11 +436,22 @@ export function SettingsPage() {
               Payout Settings
             </h3>
             <div className="space-y-4">
-              <Field
-                label="Payout Schedule"
-                value={payoutSchedule}
-                onChange={setPayoutSchedule}
-              />
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                  Payout Schedule
+                </label>
+                <select
+                  value={payoutSchedule}
+                  onChange={(e) => setPayoutSchedule(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+                >
+                  <option value="weekly">Weekly (Fri–Sat)</option>
+                  <option value="all_time">All time</option>
+                </select>
+                <p className="mt-1.5 text-xs text-text-muted">
+                  Weekly payouts are released on Fridays and Saturdays.
+                </p>
+              </div>
               <Field
                 label="Payout Delay After Job (hours)"
                 value={payoutDelay}

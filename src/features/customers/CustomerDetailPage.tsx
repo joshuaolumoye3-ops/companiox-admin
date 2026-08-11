@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Wallet,
   Star,
-  Plus,
   Loader2,
   AlertCircle,
   MapPin,
@@ -123,13 +122,13 @@ export function CustomerDetailPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link
+          {/* <Link
             to={`/customers/${customer.id}/actions`}
             className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
           >
             <MessageSquare size={15} />
             Message
-          </Link>
+          </Link> */}
           {customer.is_active && (
             <Link
               to={`/customers/${customer.id}/actions`}
@@ -380,7 +379,7 @@ export function CustomerDetailPage() {
             )}
           </div>
 
-          <div className="rounded-xl bg-surface border border-border p-5">
+          {/*<div className="rounded-xl bg-surface border border-border p-5">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-text-primary">Admin Notes</h3>
               <button
@@ -392,7 +391,7 @@ export function CustomerDetailPage() {
               </button>
             </div>
             <p className="mt-3 text-sm text-text-muted">No admin notes yet.</p>
-          </div>
+          </div>*/}
         </div>
       </div>
     </div>

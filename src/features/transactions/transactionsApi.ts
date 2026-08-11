@@ -64,6 +64,7 @@ export type TransactionPayment = {
   booking_id: string;
   client_id: string;
   amount: number;
+  refundable_amount?: number;
   provider: string;
   provider_reference: string | null;
   status: TransactionStatus;
@@ -87,6 +88,7 @@ export type TransactionDetail = {
   client: TransactionClient;
   earnings: TransactionEarnings;
   refunds: TransactionRefund[];
+  refundable_amount?: number;
 };
 
 export async function fetchAdminTransactions(

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ChevronLeft,
-  MessageSquare,
   AlertTriangle,
   Loader2,
   FileText,
@@ -15,6 +14,7 @@ import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { DocumentViewerModal } from "@/components/ui/DocumentViewerModal";
 import { useCleanerDetail } from "./useCleanerDetail";
 import type { CleanerDocument } from "./cleanersApi";
+import { formatCurrencyAmount } from "@/utils/currency";
 
 const STATUS_TONE: Record<string, StatusTone> = {
   approved: "green",
@@ -35,10 +35,6 @@ function statusLabel(status: string) {
     .split("_")
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(" ");
-}
-
-function formatCurrency(amount: number) {
-  return `₦${amount.toLocaleString()}`;
 }
 
 function formatDate(dateStr: string) {
@@ -104,13 +100,13 @@ export function CleanerDetailPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
+          {/* <button
             type="button"
             className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
           >
             <MessageSquare size={15} />
             Message
-          </button>
+          </button> */}
           {cleaner.status === "pending_review" ? (
             <Link
               to={`/cleaners/${cleaner.id}/verify`}
@@ -162,6 +158,14 @@ export function CleanerDetailPage() {
             </div>
             <div className="rounded-xl bg-surface border border-border p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                Tier
+              </p>
+              <p className="mt-1 text-2xl font-bold text-text-primary capitalize">
+                {cleaner.tier.replace(/_/g, " ")}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface border border-border p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
                 Commission
               </p>
               <p className="mt-1 text-2xl font-bold text-text-primary">
@@ -205,7 +209,7 @@ export function CleanerDetailPage() {
                           {formatDate(b.scheduled_date)} · {b.scheduled_time}
                         </td>
                         <td className="px-5 py-3 font-medium text-text-primary">
-                          {formatCurrency(b.total_price)}
+                          {formatCurrencyAmount(b.total_price, "NGN")}
                         </td>
                         <td className="px-5 py-3">
                           <StatusBadge
@@ -282,6 +286,12 @@ export function CleanerDetailPage() {
                 <span className="text-text-muted">Phone</span>
                 <span className="font-medium text-text-primary">
                   {cleaner.phone_number || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3">
+                <span className="text-text-muted">Tier</span>
+                <span className="font-medium text-text-primary capitalize">
+                  {cleaner.tier.replace(/_/g, " ")}
                 </span>
               </div>
               <div className="flex items-center justify-between py-3">

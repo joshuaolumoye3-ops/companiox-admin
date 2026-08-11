@@ -23,6 +23,7 @@ export interface SettingsPayload {
   allow_recurring: boolean;
   allow_same_day: boolean;
   express_job_surcharge: boolean;
+  express_job_surcharge_amount: string;
   // Cancellation
   early_cancellation_window_hours?: number;
   early_cancellation_fee_amount?: string;

@@ -30,3 +30,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+
+to run this on the server use:
+cd ~/cleannow
+docker compose build --no-cache admin
+docker compose up -d --force-recreate admin

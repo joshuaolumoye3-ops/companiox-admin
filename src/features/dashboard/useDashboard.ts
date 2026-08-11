@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useCurrencyStore } from "@/store/currencyStore";
 import {
   fetchDashboardStats,
   fetchDashboardChart,
@@ -9,6 +10,7 @@ import {
 } from "./dashboardApi";
 
 export function useDashboard() {
+  const setCurrency = useCurrencyStore((s) => s.setCurrency);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [chart, setChart] = useState<DashboardChart | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
@@ -31,6 +33,7 @@ export function useDashboard() {
           setStats(statsData);
           setChart(chartData);
           setBookings(bookingsData.items);
+          setCurrency(statsData.revenue.currency);
         }
       } catch (err: any) {
         if (!cancelled) {

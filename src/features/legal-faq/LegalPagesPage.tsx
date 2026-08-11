@@ -219,12 +219,12 @@ export function LegalPagesPage() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <button
+              {/* <button
                 type="button"
                 className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-muted"
               >
                 Preview in App
-              </button>
+              </button> */}
               <button
                 type="button"
                 onClick={handleSave}

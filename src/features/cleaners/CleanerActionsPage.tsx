@@ -1,78 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ChevronLeft,
-  Wallet,
-  RefreshCw,
-  AlertTriangle,
-  Ban,
-  Info,
-  Loader2,
-} from "lucide-react";
+import { AlertTriangle, Ban, ChevronLeft, Loader2 } from "lucide-react";
 import { useCleanerDetail } from "./useCleanerDetail";
-import {
-  adjustCleanerCommission,
-  reassignCleanerJobs,
-  suspendCleaner,
-  unsuspendCleaner,
-  deleteCleaner,
-} from "./cleanersApi";
+import { suspendCleaner, unsuspendCleaner, deleteCleaner } from "./cleanersApi";
 
 export function CleanerActionsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { cleaner, isLoading, error, refetch } = useCleanerDetail(id);
 
-  const [commissionRate, setCommissionRate] = useState("0.20");
-  const [commissionReason, setCommissionReason] = useState("");
   const [suspendReason, setSuspendReason] = useState("");
   const [removeReason, setRemoveReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-
-  async function handleUpdateCommission() {
-    if (!id) return;
-    setActionError(null);
-    setActionSuccess(null);
-    const rate = Number(commissionRate);
-    if (!rate || rate <= 0 || rate >= 1) {
-      setActionError("Commission rate must be between 0 and 1 (e.g. 0.20 for 20%).");
-      return;
-    }
-    setBusy("commission");
-    try {
-      await adjustCleanerCommission(id, { rate });
-      setActionSuccess("Commission rate updated.");
-      refetch();
-    } catch (err: any) {
-      setActionError(
-        err?.response?.data?.message ?? "Failed to update commission.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleReassignAll() {
-    if (!id) return;
-    setActionError(null);
-    setActionSuccess(null);
-    setBusy("reassign");
-    try {
-      const res: any = await reassignCleanerJobs(id);
-      setActionSuccess(
-        `Reassigned ${res?.data?.reassigned_count ?? 0} booking(s).`,
-      );
-      refetch();
-    } catch (err: any) {
-      setActionError(
-        err?.response?.data?.message ?? "Failed to reassign jobs.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function handleSuspend() {
     if (!id) return;
@@ -185,7 +126,7 @@ export function CleanerActionsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-xl bg-surface border border-border p-5">
+        {/*<div className="rounded-xl bg-surface border border-border p-5">
           <h3 className="mb-4 flex items-center gap-2 font-semibold text-text-primary">
             <Wallet size={16} className="text-text-secondary" />
             Adjust Commission
@@ -262,7 +203,7 @@ export function CleanerActionsPage() {
             )}
             Reassign All Active Jobs
           </button>
-        </div>
+        </div>*/}
 
         <div className="overflow-hidden rounded-xl border border-amber-200">
           <div className="flex items-center gap-2 bg-amber-50 px-5 py-3">
