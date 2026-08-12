@@ -289,7 +289,7 @@ export function TransactionDetailPage() {
             </Link>
           </div>
 
-          <div className="rounded-xl bg-surface border border-border p-5">
+          {/* <div className="rounded-xl bg-surface border border-border p-5">
             <h3 className="mb-4 border-b border-border pb-4 font-semibold text-text-primary">
               Admin Actions
             </h3>
@@ -437,7 +437,7 @@ export function TransactionDetailPage() {
                 </div>
               )}
             </div>
-          </div>
+          </div> */}
         </div>
       </div>
     </div>
