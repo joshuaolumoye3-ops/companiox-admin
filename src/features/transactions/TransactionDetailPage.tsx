@@ -110,6 +110,34 @@ export function TransactionDetailPage() {
     setRefundOpen(false);
   };
 
+  // Temporary no-op references to prevent TS unused errors while Admin Actions are commented out.
+  // Remove this block when you uncomment the Admin Actions section.
+  if (false) {
+    void Wallet;
+    void Lock;
+    void Undo2;
+    void release;
+    void releasing;
+    void releaseError;
+    void hold;
+    void holding;
+    void holdError;
+    void refund;
+    void refunding;
+    void refundError;
+    void holdReasonOpen;
+    void holdReason;
+    void refundOpen;
+    void refundAmount;
+    void refundReason;
+    void canRelease;
+    void canHold;
+    void canRefund;
+    void refundableAmountMinor;
+    void handleHoldSubmit;
+    void handleRefundSubmit;
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -289,7 +317,8 @@ export function TransactionDetailPage() {
             </Link>
           </div>
 
-          {/* <div className="rounded-xl bg-surface border border-border p-5">
+          {/*
+          <div className="rounded-xl bg-surface border border-border p-5">
             <h3 className="mb-4 border-b border-border pb-4 font-semibold text-text-primary">
               Admin Actions
             </h3>
@@ -437,7 +466,8 @@ export function TransactionDetailPage() {
                 </div>
               )}
             </div>
-          </div> */}
+          </div>
+          */}
         </div>
       </div>
     </div>
