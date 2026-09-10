@@ -32,6 +32,8 @@ function parseMoneyToMinorUnits(value: string): number | null {
 
 type ServiceFormState = {
   name: string;
+  deutschName: string;
+  deutschDescription: string;
   description: string;
   basePrice: string;
   category: string;
@@ -40,6 +42,8 @@ type ServiceFormState = {
 
 const EMPTY_SERVICE_FORM: ServiceFormState = {
   name: "",
+  deutschName: "",
+  deutschDescription: "",
   description: "",
   basePrice: "",
   category: "",
@@ -49,6 +53,8 @@ const EMPTY_SERVICE_FORM: ServiceFormState = {
 function serviceToForm(s: Service): ServiceFormState {
   return {
     name: s.name,
+    deutschName: s.deutsch_service_name ?? "",
+    deutschDescription: s.deutsch_description ?? "",
     description: s.description ?? "",
     basePrice: formatPriceInputValue(s.base_price),
     category: s.category ?? "",
@@ -96,6 +102,8 @@ function ServiceFormPanel({
           payload: {
             name: form.name.trim(),
             description: form.description.trim() || null,
+            deutsch_service_name: form.deutschName.trim() || null,
+            deutsch_description: form.deutschDescription.trim() || null,
             base_price: basePrice,
             category: form.category.trim() || null,
             is_active: form.isActive,
@@ -105,6 +113,8 @@ function ServiceFormPanel({
         await createMutation.mutateAsync({
           name: form.name.trim(),
           description: form.description.trim() || null,
+          deutsch_service_name: form.deutschName.trim() || null,
+          deutsch_description: form.deutschDescription.trim() || null,
           base_price: basePrice,
           category: form.category.trim() || null,
         });
@@ -139,12 +149,38 @@ function ServiceFormPanel({
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            German Name
+          </label>
+          <input
+            type="text"
+            value={form.deutschName}
+            onChange={(e) => setForm((f) => ({ ...f, deutschName: e.target.value }))}
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
             Description
           </label>
           <textarea
             value={form.description}
             onChange={(e) =>
               setForm((f) => ({ ...f, description: e.target.value }))
+            }
+            rows={2}
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            German Description
+          </label>
+          <textarea
+            value={form.deutschDescription}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, deutschDescription: e.target.value }))
             }
             rows={2}
             className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text-primary outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
@@ -238,6 +274,7 @@ function ServiceFormPanel({
 
 type ExtraFormState = {
   name: string;
+  deutschName: string;
   price: string;
   minutes: string;
   isActive: boolean;
@@ -245,6 +282,7 @@ type ExtraFormState = {
 
 const EMPTY_EXTRA_FORM: ExtraFormState = {
   name: "",
+  deutschName: "",
   price: "",
   minutes: "",
   isActive: true,
@@ -253,6 +291,7 @@ const EMPTY_EXTRA_FORM: ExtraFormState = {
 function extraToForm(e: Extra): ExtraFormState {
   return {
     name: e.name,
+    deutschName: e.deutsch_extra_name ?? "",
     price: formatPriceInputValue(e.price),
     minutes: "",
     isActive: e.is_active,
@@ -300,7 +339,8 @@ function ExtraFormPanel({
           id: editingExtra.id,
           payload: {
             name: form.name.trim(),
-            price,
+              price,
+              deutsch_extra_name: form.deutschName.trim() || null,
             is_active: form.isActive,
           },
         });
@@ -308,7 +348,8 @@ function ExtraFormPanel({
         await createMutation.mutateAsync({
           service_id: serviceId,
           name: form.name.trim(),
-          price,
+            price,
+            deutsch_extra_name: form.deutschName.trim() || null,
         });
       }
       onDoneEditing();
@@ -336,6 +377,18 @@ function ExtraFormPanel({
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             className="w-full rounded-lg border border-brand-blue px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            German Name
+          </label>
+          <input
+            type="text"
+            value={form.deutschName}
+            onChange={(e) => setForm((f) => ({ ...f, deutschName: e.target.value }))}
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-text-primary outline-none focus:ring-2 focus:ring-brand-blue/20"
           />
         </div>
 
@@ -532,6 +585,7 @@ export function ServicesPage() {
                   <thead>
                     <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
                       <th className="px-5 py-2 font-semibold">Name</th>
+                      <th className="px-5 py-2 font-semibold">German Name</th>
                       <th className="px-5 py-2 font-semibold">Base Price</th>
                       <th className="px-5 py-2 font-semibold">Category</th>
                       <th className="px-5 py-2 font-semibold">Extras</th>
@@ -553,6 +607,9 @@ export function ServicesPage() {
                       >
                         <td className="px-5 py-3 font-medium text-text-primary">
                           {s.name}
+                        </td>
+                        <td className="px-5 py-3 text-text-secondary">
+                          {s.deutsch_service_name ?? "—"}
                         </td>
                         <td className="px-5 py-3 text-text-secondary">
                           {formatMoney(s.base_price)}
@@ -651,9 +708,10 @@ export function ServicesPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[11px] uppercase tracking-wide text-text-muted">
-                        <th className="px-5 py-2 font-semibold">
-                          Extra Name
-                        </th>
+                          <th className="px-5 py-2 font-semibold">
+                            Extra Name
+                          </th>
+                          <th className="px-5 py-2 font-semibold">German Name</th>
                         <th className="px-5 py-2 font-semibold">Price</th>
                         <th className="px-5 py-2 font-semibold">Status</th>
                         <th className="px-5 py-2 font-semibold" />
@@ -667,6 +725,9 @@ export function ServicesPage() {
                         >
                           <td className="px-5 py-3 font-medium text-text-primary">
                             {e.name}
+                          </td>
+                          <td className="px-5 py-3 text-text-secondary">
+                            {e.deutsch_extra_name ?? "—"}
                           </td>
                           <td className="px-5 py-3 text-text-secondary">
                             +{formatMoney(e.price)}

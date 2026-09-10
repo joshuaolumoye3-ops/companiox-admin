@@ -37,6 +37,8 @@ export type CreateServicePayload = {
   icon_url?: string | null;
   category?: string | null;
   display_order?: number;
+  deutsch_service_name?: string | null;
+  deutsch_description?: string | null;
 };
 
 export async function createService(
@@ -57,6 +59,8 @@ export type UpdateServicePayload = Partial<{
   category: string | null;
   is_active: boolean;
   display_order: number;
+  deutsch_service_name: string | null;
+  deutsch_description: string | null;
 }>;
 
 export async function updateService(
@@ -114,6 +118,7 @@ export type CreateExtraPayload = {
   description?: string | null;
   price: number;
   display_order?: number;
+  deutsch_extra_name?: string | null;
 };
 
 export async function createExtra(
@@ -132,6 +137,7 @@ export type UpdateExtraPayload = Partial<{
   price: number;
   is_active: boolean;
   display_order: number;
+  deutsch_extra_name: string | null;
 }>;
 
 export async function updateExtra(

@@ -21,6 +21,8 @@ export type ApiItemResponse<T> = {
 export type Service = {
   id: string;
   name: string;
+  deutsch_service_name?: string | null;
+  deutsch_description?: string | null;
   description: string | null;
   base_price: number;
   icon_url: string | null;
@@ -38,6 +40,7 @@ export type Extra = {
   service_id: string;
   service_name: string | null;
   name: string;
+  deutsch_extra_name?: string | null;
   description: string | null;
   price: number;
   is_active: boolean;
