@@ -359,12 +359,12 @@ export function SettingsPage() {
                 value={minLeadTime}
                 onChange={setMinLeadTime}
               />
-              {/* <Toggle
+              <Toggle
                 label="Allow Recurring Bookings"
                 description="Weekly and bi-weekly"
                 checked={allowRecurring}
                 onChange={setAllowRecurring}
-              /> */}
+              />
               <Toggle
                 label="Allow Same-Day Bookings"
                 description="With 2h lead time minimum"
